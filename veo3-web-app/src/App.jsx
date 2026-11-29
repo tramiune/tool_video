@@ -8737,6 +8737,34 @@ function App() {
             <ImageIcon size={48} style={{ opacity: 0.2, marginBottom: '16px' }} />
             <h3 style={{ margin: 0, fontSize: '1.25rem', color: '#fff' }}>Thư viện trống</h3>
             <p style={{ fontSize: '0.9rem', marginTop: '8px', opacity: 0.7 }}>Hãy nhập prompt ở dưới để tạo tác phẩm đầu tiên của bạn!</p>
+            <button
+              type="button"
+              onClick={() =>
+                setActiveLightboxMedia({
+                  type: 'video',
+                  mediaUrl: 'https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/aquaai_huong_dan_video_tu_prompt_v2.mp4',
+                  prompt: 'Hướng dẫn chi tiết cách tạo Video & Ảnh AI từ câu lệnh (Prompt)',
+                })
+              }
+              style={{
+                marginTop: '20px',
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '8px',
+                borderRadius: '999px',
+                background: 'linear-gradient(135deg, rgba(6, 182, 212, 0.22) 0%, rgba(59, 130, 246, 0.22) 100%)',
+                border: '1px solid rgba(34, 211, 238, 0.5)',
+                padding: '10px 20px',
+                fontSize: '0.88rem',
+                fontWeight: 700,
+                color: '#a5f3fc',
+                boxShadow: '0 0 20px rgba(34, 211, 238, 0.22)',
+                cursor: 'pointer',
+              }}
+            >
+              <Play size={16} fill="currentColor" style={{ color: '#67e8f9' }} />
+              <span>Xem hướng dẫn cách làm</span>
+            </button>
           </div>
         )}
       </main>
