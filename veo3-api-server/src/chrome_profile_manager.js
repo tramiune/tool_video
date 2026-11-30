@@ -1758,6 +1758,31 @@ function deletedSetContains(arr, id) {
   return Array.isArray(arr) && arr.includes(id);
 }
 
+let _lastVideoTabReloadAt = 0;
+
+/**
+ * Làm mới tab Chrome Video nửa màn hình trái khi có >= 2 lỗi FLOW_TASK_ERROR liên tiếp lúc rảnh (active <= 1),
+ * giúp tự khôi phục phiên reCAPTCHA Google Flow bị hết hạn sau thời gian nhàn rỗi mà không làm gián đoạn task khác.
+ */
+function reloadVideoFlowTabIfIdle() {
+  const now = Date.now();
+  if (now - _lastVideoTabReloadAt < 120 * 1000) return false;
+  try {
+    const openWins = getOpenChromeWindows();
+    const vidWin = openWins.find(w => w.x < 400);
+    if (!vidWin) return false;
+    const disp = getActiveDisplay();
+    const xauth = process.env.XAUTHORITY || '/home/vpsuser/.Xauthority';
+    _lastVideoTabReloadAt = now;
+    logger.info(`[ProfileManager] 🔄 Tự động làm mới tab Chrome Video (${vidWin.winId}) để khôi phục phiên reCAPTCHA Google Flow...`);
+    execSync(`DISPLAY=${disp} XAUTHORITY=${xauth} xdotool windowactivate ${vidWin.winId} && sleep 0.2 && DISPLAY=${disp} XAUTHORITY=${xauth} xdotool mousemove 98 98 click 1`, { timeout: 5000 });
+    return true;
+  } catch (err) {
+    logger.warn(`[ProfileManager] Không thể tự làm mới tab Chrome Video: ${err.message}`);
+    return false;
+  }
+}
+
 // Tự động kiểm tra ngay khi khởi động server: đảm bảo cả 2 cửa sổ Chrome (Video nửa trái & Ảnh nửa phải) đều mở chuẩn 50/50
 setTimeout(() => {
   ensureActiveVideoProfileHasCredits().catch(() => {});
@@ -1777,5 +1802,6 @@ module.exports = {
   deductVideoCreditAndRotateIfNeeded,
   fetchRealFlowCreditsForProfile,
   syncAllProfilesFlowCredits,
-  getOpenChromeWindows
+  getOpenChromeWindows,
+  reloadVideoFlowTabIfIdle
 };

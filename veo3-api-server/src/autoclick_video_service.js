@@ -8,7 +8,8 @@ const {
   getActiveDisplay,
   ensureActiveVideoProfileHasCredits,
   ensureImageChromeWindowOpen,
-  deductVideoCreditAndRotateIfNeeded
+  deductVideoCreditAndRotateIfNeeded,
+  reloadVideoFlowTabIfIdle
 } = require('./chrome_profile_manager');
 
 // Đường dẫn script Python
@@ -399,7 +400,10 @@ async function _executeSingleVideoViaAutoClick(task, taskId) {
           logger.warn(`[AutoClick Video] ⚠️ Liên tiếp ${_consecutiveFlowErrors}/2 task bị báo LỖI trực tiếp.`);
           if (_consecutiveFlowErrors >= 2 && _activeVideoCount <= 1) {
             _consecutiveFlowErrors = 0;
-            logger.info(`[AutoClick Video] 🔍 Kiểm tra lại số dư thực tế ở nền xem nick có hết credit không...`);
+            logger.info(`[AutoClick Video] 🔍 Liên tiếp 2 lỗi Flow khi đang rảnh — kiểm tra số dư ở nền & tự làm mới tab Video khôi phục phiên reCAPTCHA...`);
+            try {
+              if (typeof reloadVideoFlowTabIfIdle === 'function') reloadVideoFlowTabIfIdle();
+            } catch (_) {}
             Promise.resolve()
               .then(() => deductVideoCreditAndRotateIfNeeded(0, { allowWindowSwitch: _activeVideoCount <= 1 }))
               .catch((rotErr) => logger.error(`[AutoClick Video] Lỗi kiểm tra/xoay Chrome Box: ${rotErr.message}`));
