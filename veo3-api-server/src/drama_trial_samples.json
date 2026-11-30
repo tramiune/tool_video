@@ -1,0 +1,816 @@
+{
+  "updatedAt": 1796050039717,
+  "count": 5,
+  "episodes": [
+    {
+      "slot": 1,
+      "sampleId": "ep1_Sd86zXyhEs7fyJvzLrn0",
+      "sourceJobId": "Sd86zXyhEs7fyJvzLrn0",
+      "title": "Chiếc Vòng Vàng Cưới Bị Mất Và Sự Thật Từ Góc Khuất Phòng Khách",
+      "topic": "Chiếc vòng vàng cưới bị mất trong tủ phòng ngủ: Mẹ chồng nghi ngờ con dâu cầm đi bán, cao trào đối chất căng thẳng ngay bàn ăn và cú twist chấn động khi anh chồng mở camera phòng khách lộ sự thật không ai ngờ tới",
+      "characters": [
+        {
+          "name": "Bà Thu",
+          "age": "58",
+          "role": "mẹ chồng",
+          "description": "3D animated CGI elderly Vietnamese mother-in-law woman, 58yo female, hair in a neat bun with silver strands, wearing a dark emerald green traditional silk blouse and pearl earrings",
+          "voiceIndex": 0
+        },
+        {
+          "name": "Thảo",
+          "age": "26",
+          "role": "con dâu",
+          "description": "3D animated CGI young Vietnamese daughter-in-law woman, 26yo pretty female with long smooth black hair tied in a low ponytail, wearing a soft cream collared blouse and beige midi skirt",
+          "voiceIndex": 1
+        },
+        {
+          "name": "Minh",
+          "age": "29",
+          "role": "chồng",
+          "description": "3D animated CGI young Vietnamese husband man, 29yo male with neat short black hair, wearing a light slate blue polo shirt and dark trousers",
+          "voiceIndex": 2
+        }
+      ],
+      "baseImagePrompt": "3D animated CGI movie style, vertical 9:16: A cozy modern Vietnamese dining and living area, stylized 3D CGI interior with warm wooden dining table set with neat ceramic dishes and a teapot resting untouched on the table, warm pendant lamp overhead, cream walls with framed lotus art, soft sheer curtains by the window, warm cinematic lighting, full-bleed vertical 9:16 frame, no text, no subtitles, no watermarks",
+      "episodeNumber": 1,
+      "finalUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/final_episode.mp4",
+      "scenes": [
+        {
+          "index": 1,
+          "title": "Lời Hỏi Thăm Đầy Ẩn Ý",
+          "description": "Bà Thu ngồi bên trái bàn ăn, nhìn Thảo với ánh mắt dò xét kỹ lưỡng khi nhắc đến chiếc vòng vàng cưới cất trong tủ phòng ngủ.",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Bà Thu",
+              "text": "Thảo này, hôm qua mẹ dọn phòng thấy hộp nhung đỏ trong tủ trống trơn, chiếc vòng vàng cưới mẹ trao hôm rước dâu con đem đi đâu rồi?"
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_1_start.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_1_start.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_1_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_1_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 2,
+          "title": "Lời Giải Thích Của Nàng Dâu",
+          "description": "Thảo ngỡ ngàng giải thích rằng cô luôn cất giữ kỷ vật rất cẩn thận và chưa từng mang chiếc vòng ra khỏi nhà.",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Thảo",
+              "text": "Dạ thưa mẹ, chiếc vòng đó là kỷ vật thiêng liêng ngày cưới, con luôn cất kỹ trong ngăn khóa tủ, chưa bao giờ con tự ý mang ra ngoài ạ!"
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_1_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_1_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_2_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_2_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 3,
+          "title": "Nghi Ngờ Chuyện Chi Tiêu",
+          "description": "Bà Thu thẳng thắn bày tỏ sự băn khoăn khi thấy Thảo gần đây hay nhận hàng giao tới nhà nên nghi ngờ con dâu bán vàng.",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Bà Thu",
+              "text": "Mẹ thấy dạo này con hay nhận gói hàng gửi về nhà, nếu cần tiền chi tiêu thì nói với mẹ một tiếng, sao lại âm thầm bán vàng đi như vậy?"
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_2_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_2_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_3_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_3_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 4,
+          "title": "Cao Trào Lên Tiếng Bênh Vực",
+          "description": "Máy quay zoom cận vào Minh khi anh bình tĩnh lên tiếng minh oan cho vợ và nhắc đến chiếc camera an ninh ở phòng khách.",
+          "shotType": "zoom_in_3_to_1",
+          "dialogue": [
+            {
+              "speaker": "Minh",
+              "text": "Mẹ ơi, mẹ khoan vội hiểu lầm Thảo, mấy gói hàng đó là thuốc bổ khớp con nhờ vợ đặt mua biếu mẹ, còn chiếc vòng thì để con mở camera xem lại!"
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_3_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_3_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_4_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_4_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 5,
+          "title": "Cú Twist Chấn Động Từ Camera",
+          "description": "Từ khung hình cận mặt, máy quay lùi dần ra toàn cảnh khi Minh chỉ ra sự thật bất ngờ ghi lại được trong đoạn video sáng hôm qua.",
+          "shotType": "zoom_out_1_to_3",
+          "dialogue": [
+            {
+              "speaker": "Minh",
+              "text": "Trời ơi mẹ nhìn trong camera này, sáng hôm qua chính mẹ cầm hộp nhung ra phơi nắng ngoài ban công xong rồi để quên trên kệ sách chứ ai!"
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_4_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_4_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_5_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_5_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 6,
+          "title": "Lời Xin Lỗi Ấm Áp Bữa Cơm",
+          "description": "Bà Thu bật cười ngại ngùng nhận lỗi đãng trí, còn Thảo vui vẻ xua tay cảm thông giúp không khí gia đình thêm gắn kết.",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Bà Thu",
+              "text": "Úi chà, đúng là tuổi già hay quên thật rồi, mẹ xin lỗi vì đã nghĩ oan cho Thảo nhé, con dâu của mẹ chu đáo quá!"
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_5_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_5_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_6_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep1_Sd86zXyhEs7fyJvzLrn0/scene_6_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        }
+      ],
+      "createdAt": 1796049818060
+    },
+    {
+      "slot": 2,
+      "sampleId": "ep2_qhaGXBjsuaAXtDTMPv3g",
+      "sourceJobId": "qhaGXBjsuaAXtDTMPv3g",
+      "title": "Cuốn Sổ Sao Kê Và Cú Quay Xe Của Mẹ Chồng",
+      "topic": "Mẹ chồng đòi thu hết thẻ lương của con trai ngay trước mặt con dâu vì sợ tiêu hoang, con dâu bình tĩnh đặt cuốn sổ sao kê chi tiêu gia đình và giấy trả nợ giùm nhà chồng lên bàn khiến mẹ chồng sững sờ",
+      "characters": [
+        {
+          "name": "Bà Lan",
+          "age": "60",
+          "role": "mẹ chồng",
+          "description": "3D animated CGI elderly Vietnamese mother-in-law woman, 60yo female, silver-streaked black hair tied in a neat low bun, wearing a dark emerald green silk traditional blouse and dark trousers, expressive eyes and refined demeanor",
+          "voiceIndex": 0
+        },
+        {
+          "name": "Thảo",
+          "age": "26",
+          "role": "con dâu",
+          "description": "3D animated CGI young Vietnamese daughter-in-law woman, 26yo pretty female, smooth long black hair in a neat ponytail, wearing a soft pastel pink modern blouse and cream midi skirt, poised and gentle expression",
+          "voiceIndex": 1
+        },
+        {
+          "name": "Minh",
+          "age": "29",
+          "role": "chồng",
+          "description": "3D animated CGI young Vietnamese husband man, 29yo male, neat short black hair, wearing a light sky-blue casual polo shirt and dark navy chinos, earnest and warm expression",
+          "voiceIndex": 2
+        }
+      ],
+      "baseImagePrompt": "3D animated CGI movie style, vertical 9:16: A cozy modern Vietnamese living room with warm wooden furniture, stylized 3D CGI interior, soft golden afternoon sunlight filtering through sheer white curtains. In the center is a polished dark wooden coffee table with a white ceramic teapot, three small teacups, a plate of fresh fruit, a neat open notebook, and a stack of folded bank papers resting completely still on the tabletop. A cushioned wooden sofa sits on the left, a single wooden armchair sits in the middle background, and another cushioned wooden armchair sits on the right, with a potted green indoor plant and framed landscape art on the cream wall. Full-bleed vertical 9:16 portrait, no text, no subtitles, no watermark.",
+      "episodeNumber": 1,
+      "finalUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/final_episode.mp4",
+      "scenes": [
+        {
+          "index": 1,
+          "title": "Cảnh 1: Lời Đề Nghị Giữ Thẻ Lương",
+          "description": "Bà Lan mở lời muốn giữ thẻ lương của Minh vì lo vợ chồng trẻ chi tiêu chưa khéo.",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Bà Lan",
+              "text": "Hai đứa mới cưới mà mẹ thấy tháng nào cũng mua sắm linh tinh, từ tháng này đưa hết thẻ lương của thằng Minh cho mẹ giữ giùm."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_1_start.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_1_start.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_1_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_1_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 2,
+          "title": "Cảnh 2: Chồng Đứng Giữa Dàn Xếp",
+          "description": "Minh nhẹ nhàng giải thích với mẹ rằng vợ chồng anh luôn bàn bạc kỹ lưỡng mọi khoản chi.",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Minh",
+              "text": "Mẹ ơi, tụi con lớn rồi mà mẹ, tiền lương mỗi tháng vợ chồng con đều tính toán kỹ từng khoản chứ đâu có tiêu xài phung phí."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_1_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_1_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_2_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_2_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 3,
+          "title": "Cảnh 3: Nàng Dâu Lên Tiếng Rõ Ràng",
+          "description": "Thảo bình tĩnh chỉ vào cuốn sổ sao kê và tập giấy ngân hàng đã đặt sẵn trên bàn.",
+          "shotType": "zoom_in_3_to_1",
+          "dialogue": [
+            {
+              "speaker": "Thảo",
+              "text": "Dạ thưa mẹ, đây là sổ ghi chép thu chi từng đồng của gia đình mình và giấy xác nhận con vừa tất toán khoản nợ cũ cho nhà mình ạ."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_2_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_2_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_3_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_3_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 4,
+          "title": "Cảnh 4: Sự Thật Minh Bạch",
+          "description": "Thảo tiếp tục giải thích rõ rằng cô dùng tiền tiết kiệm riêng để lo chu toàn cho cả nhà.",
+          "shotType": "zoom_out_1_to_3",
+          "dialogue": [
+            {
+              "speaker": "Thảo",
+              "text": "Lương của anh Minh con vẫn để nguyên tiết kiệm cho tương lai, còn tiền sinh hoạt và trả nợ đều từ khoản riêng con tích góp bấy lâu nay."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_3_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_3_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_4_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_4_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 5,
+          "title": "Cảnh 5: Mẹ Chồng Sững Sờ Cảm Động",
+          "description": "Bà Lan nhìn cuốn sổ sao kê rõ ràng mà lặng người xúc động vì đã hiểu lầm con dâu.",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Bà Lan",
+              "text": "Trời ơi, thì ra bấy lâu nay con âm thầm lo toan chu đáo cho cả nhà đến vậy, mà mẹ lại hồ đồ hiểu lầm con rồi."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_4_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_4_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_5_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_5_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 6,
+          "title": "Cảnh 6: Gia Đình Hòa Thuận Ấm Áp",
+          "description": "Bà Lan tin tưởng giao trọn quyền tay hòm chìa khóa cho con dâu trong không khí đầm ấm.",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Bà Lan",
+              "text": "Từ nay tay hòm chìa khóa trong nhà này mẹ giao hết cho con giữ, mẹ hoàn toàn tin tưởng vào sự khéo léo của con dâu mẹ."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_5_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_5_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_6_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep2_qhaGXBjsuaAXtDTMPv3g/scene_6_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        }
+      ],
+      "createdAt": 1796049845056
+    },
+    {
+      "slot": 3,
+      "sampleId": "ep3_LNNVWN2nhmBgSaGRV9Yl",
+      "sourceJobId": "LNNVWN2nhmBgSaGRV9Yl",
+      "title": "Bữa Giỗ 10 Mâm Và Câu Hỏi Khiến Mẹ Chồng Á Khẩu",
+      "topic": "Bữa tiệc giỗ lớn 10 mâm: Mẹ chồng để con dâu một mình chuẩn bị từ sáng rồi nhận xét từng món ăn trước mặt con trai, con dâu thông minh hỏi ngược lại 1 câu khiến mẹ chồng bất ngờ và cái kết anh chồng bênh vợ đầy ấm áp",
+      "characters": [
+        {
+          "name": "Bà Mai",
+          "age": "58",
+          "role": "mẹ chồng",
+          "description": "3D animated CGI elderly Vietnamese mother-in-law woman, 58yo female, hair tied in a neat low bun, wearing a dark emerald green silk blouse and dark trousers",
+          "voiceIndex": 0
+        },
+        {
+          "name": "Thảo",
+          "age": "26",
+          "role": "con dâu",
+          "description": "3D animated CGI young Vietnamese daughter-in-law woman, 26yo pretty female with long smooth black hair in a low ponytail, wearing a soft cream blouse and beige midi skirt",
+          "voiceIndex": 1
+        },
+        {
+          "name": "Minh",
+          "age": "29",
+          "role": "chồng",
+          "description": "3D animated CGI young Vietnamese husband man, 29yo male with neat short black hair, wearing a light blue collared polo shirt and dark trousers",
+          "voiceIndex": 2
+        }
+      ],
+      "baseImagePrompt": "3D animated CGI movie style, vertical 9:16: A warm, spacious modern Vietnamese dining and living room prepared for a traditional family anniversary feast, stylized 3D CGI interior with wooden dining table laden with colorful traditional dishes, warm pendant lighting, sheer white curtains over a window, framed wall art, potted indoor plant, warm cinematic lighting, full-bleed vertical 9:16 portrait, no top or bottom blur bars, no letterbox, no text, no subtitles, no written words on screen.",
+      "episodeNumber": 1,
+      "finalUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/final_episode.mp4",
+      "scenes": [
+        {
+          "index": 1,
+          "title": "Cảnh 1: Mâm cỗ 10 mâm tươm tất",
+          "description": "Mẹ chồng nhận xét về từng món ăn trên bàn tiệc giỗ trước mặt con trai và con dâu.",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Bà Mai",
+              "text": "Giỗ lớn mười mâm mà con nấu gà luộc hơi nhạt, nem rán lại chưa đủ giòn, thế này họ hàng đến ăn biết nói sao."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_1_start.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_1_start.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_1_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_1_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 2,
+          "title": "Cảnh 2: Lời nhận xét tiếp theo về món canh",
+          "description": "Mẹ chồng tiếp tục góp ý về cách nêm nếm và bày biện các món còn lại từ sáng.",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Bà Mai",
+              "text": "Mẹ dặn từ sáng rồi, làm dâu trưởng phải tinh tế từng chút, chứ nấu một mình mà vội vàng thế này thì chưa đạt."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_1_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_1_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_2_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_2_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 3,
+          "title": "Cảnh 3: Nàng dâu điềm tĩnh mở lời",
+          "description": "Thảo nhẹ nhàng cảm ơn mẹ chồng góp ý và bắt đầu đặt câu hỏi ngược lại.",
+          "shotType": "zoom_in_3_to_1",
+          "dialogue": [
+            {
+              "speaker": "Thảo",
+              "text": "Con cảm ơn mẹ đã nếm thử từng món, nhưng mẹ ơi, sáng nay con xoay xở một mình suốt năm tiếng đồng hồ..."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_2_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_2_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_3_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_3_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 4,
+          "title": "Cảnh 4: Câu hỏi ngược khiến mẹ chồng lặng thinh",
+          "description": "Thảo hỏi thẳng mẹ chồng về việc năm xưa bà làm dâu và sự giúp đỡ trong bếp.",
+          "shotType": "zoom_out_1_to_3",
+          "dialogue": [
+            {
+              "speaker": "Thảo",
+              "text": "Vậy ngày xưa mới về làm dâu, một mình mẹ chuẩn bị mười mâm cỗ không ai phụ giúp thì mâm nào cũng hoàn hảo hết ạ?"
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_3_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_3_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_4_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_4_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 5,
+          "title": "Cảnh 5: Anh chồng lên tiếng bênh vợ",
+          "description": "Minh nhẹ nhàng lên tiếng công nhận công sức của vợ và dàn xếp khéo léo với mẹ.",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Minh",
+              "text": "Mẹ ơi, sáng nay con thấy Thảo dậy từ bốn giờ sáng chuẩn bị hết từng này món là quá giỏi rồi, con ăn thử thấy rất vừa miệng ạ."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_4_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_4_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_5_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_5_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 6,
+          "title": "Cảnh 6: Cái kết ấm áp hòa thuận",
+          "description": "Mẹ chồng mỉm cười gật đầu ghi nhận tấm lòng của con dâu, cả nhà vui vẻ chuẩn bị đón khách.",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Bà Mai",
+              "text": "Thôi được rồi, mẹ cũng chỉ muốn mâm cỗ chu đáo nhất thôi, lần sau có giỗ lớn cả nhà mình cùng vào bếp phụ con."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_5_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_5_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_6_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep3_LNNVWN2nhmBgSaGRV9Yl/scene_6_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        }
+      ],
+      "createdAt": 1796047832404
+    },
+    {
+      "slot": 4,
+      "sampleId": "ep4_5TuTRzRcyjs5Pm7cwLnq",
+      "sourceJobId": "5TuTRzRcyjs5Pm7cwLnq",
+      "title": "Sổ Thu Chi Gia Đình",
+      "topic": "Mẹ chồng đề nghị giữ thẻ lương của con trai ngay trước mặt con dâu vì muốn tiết kiệm, con dâu bình tĩnh đặt cuốn sổ ghi chép chi tiêu gia đình và giấy thanh toán khoản vay giúp nhà chồng lên bàn khiến mẹ chồng sững sờ",
+      "characters": [
+        {
+          "name": "Bà Lan",
+          "age": "58",
+          "role": "mẹ chồng",
+          "description": "3D animated CGI elderly Vietnamese mother-in-law woman, 58yo female, hair in a neat bun, wearing a dark green traditional blouse",
+          "voiceIndex": 0
+        },
+        {
+          "name": "Mai",
+          "age": "26",
+          "role": "con dâu",
+          "description": "3D animated CGI young Vietnamese daughter-in-law woman, 26yo pretty female with long black ponytail, wearing a pastel pink blouse and skirt",
+          "voiceIndex": 1
+        },
+        {
+          "name": "Huy",
+          "age": "29",
+          "role": "chồng",
+          "description": "3D animated CGI young Vietnamese husband man, 29yo male with short hair, wearing a light blue polo shirt",
+          "voiceIndex": 2
+        }
+      ],
+      "baseImagePrompt": "3D animated CGI movie style, vertical 9:16: A cozy modern Vietnamese living room and dining area, stylized 3D CGI interior, warm cinematic lighting, soft focus background, no text, no subtitles, no watermark, no split screen",
+      "episodeNumber": 1,
+      "finalUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/final_episode.mp4",
+      "scenes": [
+        {
+          "index": 1,
+          "title": "Cảnh 1",
+          "description": "Bà Lan đề nghị giữ thẻ lương.",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Bà Lan",
+              "text": "Thôi, từ tháng này đưa thẻ lương đây mẹ giữ quản lý giúp các con cho tiết kiệm."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_1_start.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_1_start.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_1_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_1_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 2,
+          "title": "Cảnh 2",
+          "description": "Huy bất ngờ và nhìn vợ.",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Huy",
+              "text": "Dạ, chuyện này để vợ chồng con tự lo cũng được mà mẹ."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_1_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_1_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_2_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_2_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 3,
+          "title": "Cảnh 3",
+          "description": "Mai bình tĩnh chuẩn bị sổ chi tiêu.",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Mai",
+              "text": "Mẹ xem, đây là sổ ghi chép chi tiêu và các khoản vay của gia đình mình ạ."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_2_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_2_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_3_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_3_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 4,
+          "title": "Cảnh 4",
+          "description": "Zoom cận mặt Mai nói về các khoản chi.",
+          "shotType": "zoom_in_3_to_1",
+          "dialogue": [
+            {
+              "speaker": "Mai",
+              "text": "Mọi khoản tiền thu chi và tiền góp vốn nhà đều được con cân đối rất rõ ràng ở đây."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_3_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_3_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_4_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_4_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 5,
+          "title": "Cảnh 5",
+          "description": "Lùi máy về toàn cảnh khi mẹ chồng sững sờ.",
+          "shotType": "zoom_out_1_to_3",
+          "dialogue": [
+            {
+              "speaker": "Mai",
+              "text": "Con nghĩ vợ chồng con tự quản lý tài chính sẽ chu đáo hơn, mẹ cứ yên tâm nhé."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_4_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_4_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_5_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_5_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 6,
+          "title": "Cảnh 6",
+          "description": "Kết thúc nhẹ nhàng và đồng thuận.",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Bà Lan",
+              "text": "Thôi được rồi, các con đã tính toán kỹ thế thì cứ vậy đi."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_5_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_5_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_6_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep4_5TuTRzRcyjs5Pm7cwLnq/scene_6_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        }
+      ],
+      "createdAt": 1796049873621
+    },
+    {
+      "slot": 5,
+      "sampleId": "ep5_qwZybKvyBShzdgV6lwOX",
+      "sourceJobId": "qwZybKvyBShzdgV6lwOX",
+      "title": "Chiếc Vòng Vàng Biến Mất",
+      "topic": "Chiếc vòng vàng cưới biến mất trong tủ phòng ngủ: Mẹ chồng băn khoăn hỏi dò con dâu trước bàn ăn tạo bầu không khí kịch tính, cho đến khi anh chồng mở camera phòng khách hé lộ cú twist bất ngờ khiến mẹ chồng ngỡ ngàng",
+      "characters": [
+        {
+          "name": "Bà Lan",
+          "age": "60",
+          "role": "mẹ chồng",
+          "description": "3D animated CGI elderly Vietnamese mother-in-law woman, 60yo female, hair in a neat bun, wearing a dark green traditional blouse",
+          "voiceIndex": 0
+        },
+        {
+          "name": "Mai",
+          "age": "26",
+          "role": "con dâu",
+          "description": "3D animated CGI young Vietnamese daughter-in-law woman, 26yo pretty female with long black ponytail, wearing a pastel pink blouse and skirt",
+          "voiceIndex": 1
+        },
+        {
+          "name": "Huy",
+          "age": "29",
+          "role": "chồng",
+          "description": "3D animated CGI young Vietnamese husband man, 29yo male with short hair, wearing a light blue polo shirt",
+          "voiceIndex": 2
+        }
+      ],
+      "baseImagePrompt": "3D animated CGI movie style, vertical 9:16: A cozy modern Vietnamese living room and dining area, stylized 3D CGI interior, warm cinematic lighting, full-bleed vertical 9:16 portrait, no text, no watermark.",
+      "episodeNumber": 1,
+      "finalUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/final_episode.mp4",
+      "scenes": [
+        {
+          "index": 1,
+          "title": "Cảnh 1",
+          "description": "Bà Lan mở đầu câu chuyện bàn ăn về chiếc vòng vàng",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Bà Lan",
+              "text": "Mẹ vừa dọn phòng thì thấy chiếc vòng vàng trong tủ bỗng nhiên không còn ở chỗ cũ nữa con ạ."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_1_start.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_1_start.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_1_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_1_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 2,
+          "title": "Cảnh 2",
+          "description": "Mai nhẹ nhàng giải thích trước câu hỏi của mẹ chồng",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Mai",
+              "text": "Dạ thưa mẹ, con hoàn toàn không hay biết gì về chiếc vòng đó, chắc có sự hiểu lầm nào ở đây rồi ạ."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_1_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_1_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_2_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_2_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 3,
+          "title": "Cảnh 3",
+          "description": "Bà Lan tiếp tục dò hỏi với thái độ nghiêm túc",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Bà Lan",
+              "text": "Phòng ngủ kín đáo thế mà đồ đạc lại tự nhiên biến mất thì không thể xem nhẹ chuyện này được đâu."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_2_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_2_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_3_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_3_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 4,
+          "title": "Cảnh 4",
+          "description": "Huy can thiệp và đề nghị xem lại camera phòng khách",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Huy",
+              "text": "Mẹ với vợ đừng lo lắng, để con mở camera phòng khách kiểm tra lại ngay xem thế nào là rõ ngay thôi mà."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_3_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_3_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_4_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_4_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 5,
+          "title": "Cảnh 5",
+          "description": "Huy hé lộ đoạn camera cho thấy sự thật bất ngờ",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Huy",
+              "text": "Camera ghi lại rõ ràng là hôm qua chính mẹ đã cất chiếc vòng vào hộp quà để quên ở góc tủ khác đấy ạ."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_4_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_4_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_5_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_5_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        },
+        {
+          "index": 6,
+          "title": "Cảnh 6",
+          "description": "Bà Lan ngỡ ngàng nhận ra sự thật và không khí gia đình ấm áp trở lại",
+          "shotType": "wide_3",
+          "dialogue": [
+            {
+              "speaker": "Bà Lan",
+              "text": "Đúng là tuổi già hay quên thật đấy, hóa ra mẹ tự cất mà cứ trách nhầm các con suốt cả buổi chiều."
+            }
+          ],
+          "startImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_5_end.jpg",
+          "imageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_5_end.jpg",
+          "endImageUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_6_end.jpg",
+          "videoUrl": "https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/drama_samples/ep5_qwZybKvyBShzdgV6lwOX/scene_6_video.mp4",
+          "status": "completed",
+          "startImageStatus": "completed",
+          "imageStatus": "completed",
+          "endImageStatus": "completed",
+          "videoStatus": "completed"
+        }
+      ],
+      "createdAt": 1796050039717
+    }
+  ]
+}
