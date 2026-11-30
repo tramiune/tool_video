@@ -2823,13 +2823,539 @@ app.post('/api/drama/scripts', requireDramaAccess, async (req, res) => {
   }
 });
 
+// ─── MẸ CHỒNG NÀNG DÂU: KHO 5 TẬP MẪU & CHẾ ĐỘ DÙNG THỬ 1 LẦN (10s -> 3p) ───
+const DRAMA_TRIAL_SAMPLES_PATH = path.resolve(__dirname, 'drama_trial_samples.json');
+const DRAMA_TRIAL_STATE_PATH = path.resolve(__dirname, 'drama_trial_state.json');
+const DRAMA_TRIAL_DURATION_SEC = Number(process.env.DRAMA_TRIAL_DURATION_SEC || 10);
+let _dramaSamplesCache = { mtimeMs: 0, episodes: [] };
+
+function loadDramaTrialSamples() {
+  try {
+    if (!fs.existsSync(DRAMA_TRIAL_SAMPLES_PATH)) return [];
+    const st = fs.statSync(DRAMA_TRIAL_SAMPLES_PATH);
+    if (st.mtimeMs !== _dramaSamplesCache.mtimeMs) {
+      const raw = JSON.parse(fs.readFileSync(DRAMA_TRIAL_SAMPLES_PATH, 'utf8'));
+      const eps = Array.isArray(raw) ? raw : (Array.isArray(raw?.episodes) ? raw.episodes : []);
+      _dramaSamplesCache = {
+        mtimeMs: st.mtimeMs,
+        episodes: eps.filter(ep => ep && ep.finalUrl && Array.isArray(ep.scenes) && ep.scenes.length >= 1)
+      };
+    }
+    return _dramaSamplesCache.episodes;
+  } catch (_) {
+    return [];
+  }
+}
+
+function loadDramaTrialState() {
+  try {
+    if (fs.existsSync(DRAMA_TRIAL_STATE_PATH)) {
+      const d = JSON.parse(fs.readFileSync(DRAMA_TRIAL_STATE_PATH, 'utf8'));
+      if (d && typeof d === 'object') {
+        d.usedByUser = d.usedByUser || {};
+        d.jobs = d.jobs || {};
+        d.rrIndex = Number(d.rrIndex || 0);
+        return d;
+      }
+    }
+  } catch (_) {}
+  return { usedByUser: {}, jobs: {}, rrIndex: 0 };
+}
+
+function saveDramaTrialState(state) {
+  try {
+    const tmp = `${DRAMA_TRIAL_STATE_PATH}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(state, null, 2), 'utf8');
+    fs.renameSync(tmp, DRAMA_TRIAL_STATE_PATH);
+  } catch (e) {
+    logger.warn(`[Drama Trial] Failed to save state: ${e.message}`);
+  }
+}
+
+function findDramaTrialSample(jobRec, samples) {
+  if (!Array.isArray(samples) || samples.length === 0) return null;
+  if (jobRec.sampleId) {
+    const byId = samples.find(ep => ep.sampleId === jobRec.sampleId);
+    if (byId) return byId;
+  }
+  if (jobRec.sampleSlot) {
+    const bySlot = samples.find(ep => ep.slot === jobRec.sampleSlot);
+    if (bySlot) return bySlot;
+  }
+  return samples[0];
+}
+
+async function hasAnyPaidPackageForDramaTrial(authUser) {
+  if (!authUser) return false;
+  if (authUser.isAdmin || authUser.isSuperAdmin || authUser.hasDramaVideoAccess || authUser.hasMonthlySubAccess || authUser.hasPromptToolAccess) {
+    return true;
+  }
+  if (authUser.isSupabase) {
+    try {
+      const { data } = await supabase
+        .from('topups')
+        .select('id')
+        .eq('user_id', authUser.uid)
+        .eq('status', 'success')
+        .limit(1);
+      if (Array.isArray(data) && data.length > 0) return true;
+    } catch (_) {}
+  }
+  return false;
+}
+
+function buildSimulatedDramaTrialJob(jobRec, sample) {
+  const nowMs = Date.now();
+  const startedMs = Number(jobRec.startedAt || nowMs);
+  const durSec = Math.max(3, Number(jobRec.durationSec || DRAMA_TRIAL_DURATION_SEC));
+  const elapsed = Math.max(0, (nowMs - startedMs) / 1000);
+  const ratio = Math.min(1, elapsed / durSec);
+  const sampleScenes = Array.isArray(sample.scenes) ? sample.scenes : [];
+  const numScenes = Math.max(1, sampleScenes.length);
+
+  if (jobRec.status === 'failed') {
+    return {
+      id: jobRec.jobId,
+      scriptId: jobRec.scriptId,
+      isTrial: true,
+      episodeNumber: 1,
+      title: sample.title || 'Mẹ chồng nàng dâu',
+      characters: sample.characters || [],
+      status: 'failed',
+      progress: Number(jobRec.lastProgress || 0),
+      currentScene: null,
+      scenes: [],
+      finalUrl: null,
+      error: jobRec.error || 'Đã dừng bởi người dùng',
+      createdAt: startedMs,
+      updatedAt: nowMs
+    };
+  }
+
+  if (ratio < 0.12) {
+    return {
+      id: jobRec.jobId,
+      scriptId: jobRec.scriptId,
+      isTrial: true,
+      episodeNumber: 1,
+      title: 'Đang sáng tác kịch bản Mẹ chồng nàng dâu...',
+      characters: [],
+      status: 'generating_script',
+      progress: 8,
+      currentScene: null,
+      scenes: [],
+      finalUrl: null,
+      error: null,
+      createdAt: startedMs,
+      updatedAt: nowMs
+    };
+  }
+
+  if (ratio < 0.90) {
+    const genFrac = (ratio - 0.12) / (0.90 - 0.12);
+    const sceneFloat = genFrac * numScenes;
+    const activeIdx = Math.min(numScenes - 1, Math.floor(sceneFloat));
+    const inSceneFrac = sceneFloat - activeIdx;
+
+    const builtScenes = sampleScenes.map((sc, idx) => {
+      const scNum = sc.index || (idx + 1);
+      const baseSc = {
+        index: scNum,
+        title: sc.title || `Cảnh ${scNum}`,
+        description: sc.description || '',
+        shotType: sc.shotType || '',
+        dialogue: sc.dialogue || []
+      };
+      const startUrl = sc.startImageUrl || sc.imageUrl || null;
+      const endUrl = sc.endImageUrl || null;
+      const vidUrl = sc.videoUrl || null;
+
+      if (idx < activeIdx) {
+        return {
+          ...baseSc,
+          startImageUrl: startUrl,
+          imageUrl: startUrl,
+          endImageUrl: endUrl,
+          videoUrl: vidUrl,
+          status: 'completed',
+          startImageStatus: 'completed',
+          imageStatus: 'completed',
+          endImageStatus: 'completed',
+          videoStatus: 'completed'
+        };
+      }
+      if (idx === activeIdx) {
+        if (idx === 0 && inSceneFrac < 0.28) {
+          return {
+            ...baseSc,
+            startImageUrl: null,
+            imageUrl: null,
+            endImageUrl: null,
+            videoUrl: null,
+            status: 'start_image_processing',
+            startImageStatus: 'processing',
+            imageStatus: 'processing'
+          };
+        }
+        if (inSceneFrac < 0.58) {
+          return {
+            ...baseSc,
+            startImageUrl: startUrl,
+            imageUrl: startUrl,
+            endImageUrl: null,
+            videoUrl: null,
+            status: 'end_image_processing',
+            startImageStatus: 'completed',
+            imageStatus: 'completed',
+            endImageStatus: 'processing'
+          };
+        }
+        return {
+          ...baseSc,
+          startImageUrl: startUrl,
+          imageUrl: startUrl,
+          endImageUrl: endUrl,
+          videoUrl: null,
+          status: 'video_processing',
+          startImageStatus: 'completed',
+          imageStatus: 'completed',
+          endImageStatus: 'completed',
+          videoStatus: 'processing'
+        };
+      }
+      return {
+        ...baseSc,
+        startImageUrl: null,
+        imageUrl: null,
+        endImageUrl: null,
+        videoUrl: null,
+        status: 'pending'
+      };
+    });
+
+    return {
+      id: jobRec.jobId,
+      scriptId: jobRec.scriptId,
+      isTrial: true,
+      episodeNumber: 1,
+      title: sample.title || 'Mẹ chồng nàng dâu',
+      characters: sample.characters || [],
+      status: 'generating',
+      progress: Math.min(92, Math.max(14, Math.round(14 + genFrac * 78))),
+      currentScene: activeIdx + 1,
+      scenes: builtScenes,
+      finalUrl: null,
+      error: null,
+      createdAt: startedMs,
+      updatedAt: nowMs
+    };
+  }
+
+  const completedScenes = sampleScenes.map((sc, idx) => {
+    const scNum = sc.index || (idx + 1);
+    const startUrl = sc.startImageUrl || sc.imageUrl || null;
+    return {
+      index: scNum,
+      title: sc.title || `Cảnh ${scNum}`,
+      description: sc.description || '',
+      shotType: sc.shotType || '',
+      dialogue: sc.dialogue || [],
+      startImageUrl: startUrl,
+      imageUrl: startUrl,
+      endImageUrl: sc.endImageUrl || null,
+      videoUrl: sc.videoUrl || null,
+      status: 'completed',
+      startImageStatus: 'completed',
+      imageStatus: 'completed',
+      endImageStatus: 'completed',
+      videoStatus: 'completed'
+    };
+  });
+
+  if (ratio < 1) {
+    return {
+      id: jobRec.jobId,
+      scriptId: jobRec.scriptId,
+      isTrial: true,
+      episodeNumber: 1,
+      title: sample.title || 'Mẹ chồng nàng dâu',
+      characters: sample.characters || [],
+      status: 'concatenating',
+      progress: 96,
+      currentScene: null,
+      scenes: completedScenes,
+      finalUrl: null,
+      error: null,
+      createdAt: startedMs,
+      updatedAt: nowMs
+    };
+  }
+
+  return {
+    id: jobRec.jobId,
+    scriptId: jobRec.scriptId,
+    isTrial: true,
+    episodeNumber: 1,
+    title: sample.title || 'Mẹ chồng nàng dâu',
+    characters: sample.characters || [],
+    status: 'completed',
+    progress: 100,
+    currentScene: null,
+    scenes: completedScenes,
+    finalUrl: sample.finalUrl,
+    error: null,
+    createdAt: startedMs,
+    completedAt: startedMs + Math.round(durSec * 1000),
+    updatedAt: nowMs
+  };
+}
+
+async function syncTrialMediaToMeo3Tasks(authUser, simJob) {
+  if (!authUser || !authUser.uid || String(authUser.uid).startsWith('aqua_') || !simJob) return;
+  try {
+    const scenes = Array.isArray(simJob.scenes) ? simJob.scenes : [];
+    const baseMs = Number(simJob.createdAt || Date.now());
+    const writes = [];
+    scenes.forEach((sc, idx) => {
+      const scNum = sc.index || (idx + 1);
+      const scTitle = sc.title || `Cảnh ${scNum}`;
+      const startImg = sc.startImageUrl || sc.imageUrl || null;
+      const endImg = sc.endImageUrl || null;
+      const vidUrl = sc.videoUrl || null;
+      if (idx === 0 && startImg) {
+        writes.push({
+          docId: `${simJob.id}_s${scNum}_start`,
+          data: {
+            userId: authUser.uid,
+            email: authUser.email || null,
+            type: 'image',
+            status: 'completed',
+            aspectRatio: '9:16',
+            model: 'nano_banana_2',
+            prompt: `Cảnh ${scNum} (Ảnh đầu) — ${scTitle}`,
+            mediaUrl: startImg,
+            dramaJobId: simJob.id,
+            createdAt: baseMs + (idx * 3 + 1) * 1000,
+            completedAt: Date.now()
+          }
+        });
+      }
+      if (endImg) {
+        writes.push({
+          docId: `${simJob.id}_s${scNum}_end`,
+          data: {
+            userId: authUser.uid,
+            email: authUser.email || null,
+            type: 'image',
+            status: 'completed',
+            aspectRatio: '9:16',
+            model: 'nano_banana_2',
+            prompt: `Cảnh ${scNum} (Ảnh cuối) — ${scTitle}`,
+            mediaUrl: endImg,
+            dramaJobId: simJob.id,
+            createdAt: baseMs + (idx * 3 + 2) * 1000,
+            completedAt: Date.now()
+          }
+        });
+      }
+      if (vidUrl) {
+        writes.push({
+          docId: `${simJob.id}_s${scNum}_vid`,
+          data: {
+            userId: authUser.uid,
+            email: authUser.email || null,
+            type: 'video',
+            status: 'completed',
+            aspectRatio: '9:16',
+            model: 'mother-in-law',
+            durationSeconds: 8,
+            startImage: startImg,
+            prompt: `Cảnh ${scNum} (8s) — ${scTitle}`,
+            mediaUrl: vidUrl,
+            dramaJobId: simJob.id,
+            createdAt: baseMs + (idx * 3 + 3) * 1000,
+            completedAt: Date.now()
+          }
+        });
+      }
+    });
+    if (simJob.status === 'completed' && simJob.finalUrl) {
+      const firstStart = scenes[0]?.startImageUrl || scenes[0]?.imageUrl || null;
+      writes.push({
+        docId: `${simJob.id}_final`,
+        data: {
+          userId: authUser.uid,
+          email: authUser.email || null,
+          type: 'video',
+          status: 'completed',
+          aspectRatio: '9:16',
+          model: 'mother-in-law',
+          durationSeconds: Math.max(16, scenes.length * 8),
+          startImage: firstStart,
+          prompt: `Phim Mẹ chồng nàng dâu (Tập ${simJob.episodeNumber || 1}): ${simJob.title || ''}`,
+          mediaUrl: simJob.finalUrl,
+          dramaJobId: simJob.id,
+          isMergedEpisode: true,
+          createdAt: baseMs + (scenes.length * 3 + 4) * 1000,
+          completedAt: Date.now()
+        }
+      });
+    }
+    await Promise.all(writes.map(w => db.collection('tasks').doc(w.docId).set(w.data, { merge: true }).catch(() => {})));
+  } catch (_) {}
+}
+
+app.get('/api/drama/trial-status', requireDramaAccess, async (req, res) => {
+  try {
+    const uid = String(req.authUser.uid);
+    const hasFull = Boolean(req.authUser.hasDramaVideoAccess);
+    const hasPaid = hasFull || await hasAnyPaidPackageForDramaTrial(req.authUser);
+    const samples = loadDramaTrialSamples();
+    const state = loadDramaTrialState();
+    const usedInfo = state.usedByUser[uid];
+    let trialUsed = false;
+    let activeTrialJob = null;
+    let activeTrialScript = null;
+
+    if (usedInfo && !usedInfo.cancelled) {
+      trialUsed = true;
+      const jrec = usedInfo.jobId ? state.jobs[usedInfo.jobId] : null;
+      if (jrec && jrec.status !== 'completed' && jrec.status !== 'failed') {
+        const sample = findDramaTrialSample(jrec, samples);
+        if (sample) {
+          const sim = buildSimulatedDramaTrialJob(jrec, sample);
+          if (sim.status === 'completed') {
+            jrec.status = 'completed';
+            usedInfo.completedAt = Date.now();
+            saveDramaTrialState(state);
+            await syncTrialMediaToMeo3Tasks(req.authUser, sim);
+          } else {
+            activeTrialJob = sim;
+            activeTrialScript = {
+              id: sim.scriptId,
+              title: sim.title,
+              characters: sim.characters,
+              scenes: sim.scenes
+            };
+          }
+        }
+      }
+    }
+
+    const trialEligible = !hasFull && hasPaid && !trialUsed && samples.length > 0;
+    return res.json({
+      hasFullAccess: hasFull,
+      hasPaidPackage: hasPaid,
+      trialEligible,
+      trialUsed,
+      trialRemaining: (hasFull || trialUsed || !hasPaid) ? 0 : 1,
+      activeTrialJob,
+      activeTrialScript,
+      trialDurationSec: DRAMA_TRIAL_DURATION_SEC,
+      samplesReady: samples.length
+    });
+  } catch (error) {
+    logger.error('Drama trial-status failed', error);
+    return res.status(500).json({ error: error.message });
+  }
+});
+
 // Async Quick-Start 1 nút cho Mẹ chồng nàng dâu: trả về ngay jobId (<0.3s), viết kịch bản 6 cảnh + dựng phim hoàn toàn ở nền
 app.post('/api/drama/quick-start', requireDramaAccess, async (req, res) => {
   try {
-    if (!req.authUser.hasDramaVideoAccess) {
-      return res.status(402).json({
-        error: 'Gói hiện tại không hỗ trợ tính năng này. Cần nâng cấp Gói VIP 499k/tháng để mở khóa!',
-        code: 'DRAMA_SUBSCRIPTION_REQUIRED'
+    const uid = String(req.authUser.uid);
+    const forceTrial = Boolean(req.body?.forceTrial) && Boolean(req.authUser.isSuperAdmin || req.authUser.isAdmin);
+    if (!req.authUser.hasDramaVideoAccess || forceTrial) {
+      const hasPaid = await hasAnyPaidPackageForDramaTrial(req.authUser);
+      if (!hasPaid) {
+        return res.status(402).json({
+          error: 'Vui lòng nạp bất kỳ gói nào để nhận 1 lượt dùng thử Mẹ chồng nàng dâu (hoặc nâng cấp Gói VIP 499k/tháng để mở khóa không giới hạn)!',
+          code: 'DRAMA_SUBSCRIPTION_REQUIRED'
+        });
+      }
+      const samples = loadDramaTrialSamples();
+      if (samples.length === 0) {
+        return res.status(503).json({
+          error: 'Kho 5 tập phim mẫu Mẹ chồng nàng dâu đang được hoàn thiện, vui lòng thử lại sau ít phút nhé!',
+          code: 'DRAMA_TRIAL_SAMPLES_NOT_READY'
+        });
+      }
+      const state = loadDramaTrialState();
+      const usedInfo = !forceTrial ? state.usedByUser[uid] : null;
+      if (usedInfo && !usedInfo.cancelled) {
+        const prevRec = usedInfo.jobId ? state.jobs[usedInfo.jobId] : null;
+        if (prevRec && prevRec.status !== 'completed' && prevRec.status !== 'failed') {
+          const sample = findDramaTrialSample(prevRec, samples);
+          if (sample) {
+            const sim = buildSimulatedDramaTrialJob(prevRec, sample);
+            if (sim.status !== 'completed') {
+              return res.status(429).json({
+                error: 'Bạn đang có 1 video Mẹ chồng nàng dâu dùng thử đang dựng. Vui lòng đợi hoàn tất!',
+                code: 'DRAMA_JOB_RUNNING',
+                activeJob: sim,
+                activeScript: {
+                  id: sim.scriptId,
+                  title: sim.title,
+                  characters: sim.characters,
+                  scenes: sim.scenes
+                }
+              });
+            }
+            prevRec.status = 'completed';
+            usedInfo.completedAt = Date.now();
+            saveDramaTrialState(state);
+            await syncTrialMediaToMeo3Tasks(req.authUser, sim);
+          }
+        }
+        return res.status(402).json({
+          error: 'Bạn đã sử dụng hết 1/1 lượt dùng thử Mẹ chồng nàng dâu. Vui lòng nâng cấp Gói VIP 499k/tháng để tạo không giới hạn!',
+          code: 'DRAMA_TRIAL_EXHAUSTED'
+        });
+      }
+
+      const picked = samples[state.rrIndex % samples.length];
+      state.rrIndex = Number(state.rrIndex || 0) + 1;
+      const now = Date.now();
+      const jobId = `trial_${uuidv4().replace(/-/g, '').slice(0, 14)}`;
+      const scriptId = `trial_script_${uuidv4().replace(/-/g, '').slice(0, 10)}`;
+      const durSec = (req.authUser.isAdmin && req.body?.trialDurationSec)
+        ? Number(req.body.trialDurationSec)
+        : DRAMA_TRIAL_DURATION_SEC;
+
+      const jobRec = {
+        jobId,
+        scriptId,
+        userId: uid,
+        userEmail: req.authUser.email || 'user@meo3.cloud',
+        sampleId: picked.sampleId,
+        sampleSlot: picked.slot,
+        startedAt: now,
+        durationSec: durSec,
+        status: 'generating_script',
+        error: null
+      };
+      state.jobs[jobId] = jobRec;
+      if (!forceTrial) {
+        state.usedByUser[uid] = {
+          jobId,
+          sampleId: picked.sampleId,
+          sampleSlot: picked.slot,
+          startedAt: now,
+          completedAt: null,
+          cancelled: false
+        };
+      }
+      saveDramaTrialState(state);
+      const simJob = buildSimulatedDramaTrialJob(jobRec, picked);
+      return res.status(202).json({
+        success: true,
+        jobId,
+        scriptId,
+        isTrial: true,
+        status: simJob.status,
+        episodeNumber: 1,
+        title: simJob.title,
+        job: simJob
       });
     }
 
@@ -3169,7 +3695,31 @@ app.get('/api/drama/scripts/:id/jobs/latest', requireDramaAccess, async (req, re
 
 app.get('/api/drama/jobs/:id', requireDramaAccess, async (req, res) => {
   try {
-    const snapshot = await db.collection('drama_jobs').doc(req.params.id).get();
+    const jobId = String(req.params.id || '');
+    if (jobId.startsWith('trial_')) {
+      const uid = String(req.authUser.uid);
+      const samples = loadDramaTrialSamples();
+      const state = loadDramaTrialState();
+      const jobRec = state.jobs[jobId];
+      if (!jobRec) return res.status(404).json({ error: 'Không tìm thấy tiến trình dùng thử.' });
+      if (jobRec.userId !== uid && !req.authUser.isAdmin) {
+        return res.status(403).json({ error: 'Forbidden' });
+      }
+      const sample = findDramaTrialSample(jobRec, samples);
+      if (!sample) return res.status(503).json({ error: 'Không tìm thấy tập mẫu dùng thử.' });
+      const sim = buildSimulatedDramaTrialJob(jobRec, sample);
+      if (sim.status === 'completed' && jobRec.status !== 'completed') {
+        jobRec.status = 'completed';
+        const usedInfo = state.usedByUser[jobRec.userId];
+        if (usedInfo && usedInfo.jobId === jobId) {
+          usedInfo.completedAt = Date.now();
+        }
+        saveDramaTrialState(state);
+      }
+      await syncTrialMediaToMeo3Tasks(req.authUser, sim);
+      return res.json(sim);
+    }
+    const snapshot = await db.collection('drama_jobs').doc(jobId).get();
     if (!snapshot.exists) return res.status(404).json({ error: 'Drama job not found' });
     if (snapshot.data().userId !== req.authUser.uid && !req.authUser.isAdmin) {
       return res.status(403).json({ error: 'Forbidden' });
@@ -3183,7 +3733,19 @@ app.get('/api/drama/jobs/:id', requireDramaAccess, async (req, res) => {
 
 app.post('/api/drama/jobs/:id/cancel', requireDramaAccess, async (req, res) => {
   try {
-    const jobRef = db.collection('drama_jobs').doc(req.params.id);
+    const jobId = String(req.params.id || '');
+    if (jobId.startsWith('trial_')) {
+      const uid = String(req.authUser.uid);
+      const state = loadDramaTrialState();
+      const jobRec = state.jobs[jobId];
+      if (!jobRec) return res.status(404).json({ error: 'Không tìm thấy tiến trình dùng thử.' });
+      if (jobRec.userId !== uid && !req.authUser.isAdmin) return res.status(403).json({ error: 'Forbidden' });
+      jobRec.status = 'failed';
+      jobRec.error = 'Tác vụ bị người dùng dừng chạy.';
+      saveDramaTrialState(state);
+      return res.json({ success: true, message: 'Đã dừng tác vụ dùng thử thành công.' });
+    }
+    const jobRef = db.collection('drama_jobs').doc(jobId);
     const snapshot = await jobRef.get();
     if (!snapshot.exists) return res.status(404).json({ error: 'Drama job not found' });
     const job = snapshot.data();

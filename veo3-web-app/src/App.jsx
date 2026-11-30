@@ -1748,9 +1748,60 @@ function App() {
   const [quickDramaScript, setQuickDramaScript] = useState(null);
   const [quickDramaError, setQuickDramaError] = useState(null);
   const quickDramaAbortRef = useRef(null);
+  const [dramaTrialStatus, setDramaTrialStatus] = useState({
+    hasFullAccess: false,
+    hasPaidPackage: false,
+    trialEligible: false,
+    trialUsed: false,
+    trialRemaining: 0,
+    samplesReady: 0,
+    loaded: false,
+  });
+
+  const hasDramaTrialRunning = Boolean(
+    quickDramaJob &&
+      String(quickDramaJob.id || '').startsWith('trial_') &&
+      quickDramaJob.status !== 'completed' &&
+      quickDramaJob.status !== 'failed'
+  );
+  const canUseDramaTrial = !hasFullToolAccess && (dramaTrialStatus.trialEligible || hasDramaTrialRunning);
+  const hasMotherInLawAccess = hasFullToolAccess || canUseDramaTrial;
+
+  const loadDramaTrialStatus = useCallback(async () => {
+    if (!user?.uid) return;
+    try {
+      const res = await authFetch(user, `${API_BASE}/api/drama/trial-status`);
+      if (!res.ok) return;
+      const data = await res.json();
+      setDramaTrialStatus({
+        hasFullAccess: Boolean(data.hasFullAccess),
+        hasPaidPackage: Boolean(data.hasPaidPackage),
+        trialEligible: Boolean(data.trialEligible),
+        trialUsed: Boolean(data.trialUsed),
+        trialRemaining: Number(data.trialRemaining || 0),
+        samplesReady: Number(data.samplesReady || 0),
+        loaded: true,
+      });
+      if (data.activeTrialJob && !quickDramaJobId) {
+        if (data.activeTrialScript) {
+          setQuickDramaScript(normalizeDramaScript({ ...data.activeTrialScript, id: data.activeTrialScript.id }));
+        }
+        setQuickDramaJobId(data.activeTrialJob.id);
+        setQuickDramaJob(data.activeTrialJob);
+      }
+    } catch (_) {}
+  }, [user, quickDramaJobId]);
 
   useEffect(() => {
-    if (activeComposerToolId !== 'mother-in-law' || !hasFullToolAccess || !user?.uid || quickDramaJobId) return;
+    loadDramaTrialStatus();
+  }, [loadDramaTrialStatus, userTier]);
+
+  useEffect(() => {
+    if (activeComposerToolId !== 'mother-in-law' || !user?.uid || quickDramaJobId) return;
+    if (!hasFullToolAccess) {
+      loadDramaTrialStatus();
+      return;
+    }
     let cancelled = false;
     const checkRunningDramaJob = async () => {
       try {
@@ -1777,12 +1828,13 @@ function App() {
     return () => {
       cancelled = true;
     };
-  }, [activeComposerToolId, hasFullToolAccess, user?.uid, quickDramaJobId]);
+  }, [activeComposerToolId, hasFullToolAccess, user?.uid, quickDramaJobId, loadDramaTrialStatus]);
 
   useEffect(() => {
     if (!quickDramaJobId || !user?.uid) return;
     let cancelled = false;
     let interval = null;
+    const isTrialJob = String(quickDramaJobId).startsWith('trial_');
 
     const pollQuickDramaJob = async () => {
       try {
@@ -1801,6 +1853,9 @@ function App() {
             clearInterval(interval);
             interval = null;
           }
+          if (isTrialJob) {
+            loadDramaTrialStatus();
+          }
           if (data.status === 'failed') {
             const errMsg = typeof data.error === 'string' ? data.error : 'Tạo video thất bại, vui lòng thử lại.';
             setQuickDramaError(errMsg);
@@ -1810,12 +1865,12 @@ function App() {
     };
 
     pollQuickDramaJob();
-    interval = setInterval(pollQuickDramaJob, 3500);
+    interval = setInterval(pollQuickDramaJob, isTrialJob ? 1200 : 3500);
     return () => {
       cancelled = true;
       if (interval) clearInterval(interval);
     };
-  }, [quickDramaJobId, user?.uid]);
+  }, [quickDramaJobId, user?.uid, loadDramaTrialStatus]);
 
   const handleQuickDramaStart = async () => {
     if (
@@ -1830,9 +1885,12 @@ function App() {
       showAccessDeniedToast('Vui lòng đăng nhập để tạo video.');
       return;
     }
-    if (!hasFullToolAccess) {
-      showAccessDeniedToast('Gói của bạn không có quyền truy cập! Đăng ký gói 499k/1 tháng để được mở hết quyền.');
-      setPricingModalBanner('Gói của bạn không có quyền truy cập! Vui lòng đăng ký hoặc nâng cấp gói 499k/1 tháng để được mở hết quyền.');
+    if (!hasMotherInLawAccess) {
+      const msg = dramaTrialStatus.trialUsed
+        ? 'Bạn đã sử dụng hết 1/1 lượt dùng thử Mẹ chồng nàng dâu! Đăng ký gói VIP 499k/1 tháng để tạo không giới hạn.'
+        : 'Nạp bất kỳ gói nào để nhận 1 lượt dùng thử Mẹ chồng nàng dâu, hoặc đăng ký gói 499k/1 tháng để mở hết quyền.';
+      showAccessDeniedToast(msg);
+      setPricingModalBanner(msg);
       setShowPricingModal(true);
       return;
     }
@@ -1870,8 +1928,11 @@ function App() {
 
       const startData = await startRes.json().catch(() => ({}));
 
-      if (startRes.status === 402 || startData.code === 'DRAMA_SUBSCRIPTION_REQUIRED') {
-        setPricingModalBanner('Gói của bạn không có quyền truy cập! Vui lòng đăng ký hoặc nâng cấp gói 499k/1 tháng để được mở hết quyền.');
+      if (startRes.status === 402 || startData.code === 'DRAMA_SUBSCRIPTION_REQUIRED' || startData.code === 'DRAMA_TRIAL_EXHAUSTED') {
+        if (startData.code === 'DRAMA_TRIAL_EXHAUSTED') {
+          loadDramaTrialStatus();
+        }
+        setPricingModalBanner(startData.error || 'Gói của bạn không có quyền truy cập! Vui lòng đăng ký hoặc nâng cấp gói 499k/1 tháng để được mở hết quyền.');
         setShowPricingModal(true);
         return;
       }
@@ -1894,6 +1955,7 @@ function App() {
         startData.job || {
           id: startData.jobId,
           scriptId: startData.scriptId || null,
+          isTrial: Boolean(startData.isTrial),
           status: startData.status || 'generating_script',
           progress: 8,
           episodeNumber: startData.episodeNumber || 1,
@@ -1901,6 +1963,9 @@ function App() {
           scenes: [],
         }
       );
+      if (startData.isTrial) {
+        loadDramaTrialStatus();
+      }
     } catch (err) {
       if (err?.name === 'AbortError') return;
       const rawMsg = String(err?.message || '');
@@ -7869,9 +7934,13 @@ function App() {
       setShowPricingModal(true);
       return;
     }
-    if (activeComposerToolId !== 'text-to-video' && activeComposerToolId !== 'reverse-video' && !hasFullToolAccess) {
-      showAccessDeniedToast('Gói của bạn không có quyền truy cập! Đăng ký gói 499k/1 tháng để được mở hết quyền.');
-      setPricingModalBanner('Gói của bạn không có quyền truy cập! Vui lòng đăng ký hoặc nâng cấp gói 499k/1 tháng để được mở hết quyền.');
+    if (activeComposerToolId !== 'text-to-video' && activeComposerToolId !== 'reverse-video' && !(activeComposerToolId === 'mother-in-law' && hasMotherInLawAccess) && !hasFullToolAccess) {
+      const msg =
+        activeComposerToolId === 'mother-in-law' && dramaTrialStatus.trialUsed
+          ? 'Bạn đã sử dụng hết 1/1 lượt dùng thử Mẹ chồng nàng dâu! Đăng ký gói 499k/1 tháng để tạo không giới hạn.'
+          : 'Gói của bạn không có quyền truy cập! Đăng ký gói 499k/1 tháng để được mở hết quyền.';
+      showAccessDeniedToast(msg);
+      setPricingModalBanner(msg);
       setShowPricingModal(true);
       return;
     }
@@ -8904,6 +8973,8 @@ function App() {
                       ? false
                       : tool.id === 'reverse-video'
                       ? !hasPrompt199kAccess
+                      : tool.id === 'mother-in-law'
+                      ? !hasMotherInLawAccess
                       : !hasFullToolAccess;
                   const ToolIcon = tool.icon;
                   return (
@@ -8962,15 +9033,19 @@ function App() {
                             fontWeight: 800,
                             letterSpacing: '0.03em',
                             color: '#fff',
-                            background: 'linear-gradient(135deg, #f43f5e 0%, #f59e0b 100%)',
+                            background: canUseDramaTrial
+                              ? 'linear-gradient(135deg, #10b981 0%, #06b6d4 100%)'
+                              : 'linear-gradient(135deg, #f43f5e 0%, #f59e0b 100%)',
                             padding: '1px 6px',
                             borderRadius: '999px',
-                            boxShadow: '0 0 8px rgba(244, 63, 94, 0.45)',
+                            boxShadow: canUseDramaTrial
+                              ? '0 0 8px rgba(16, 185, 129, 0.45)'
+                              : '0 0 8px rgba(244, 63, 94, 0.45)',
                             lineHeight: 1.35,
                             marginLeft: '1px',
                           }}
                         >
-                          MỚI
+                          {canUseDramaTrial ? 'THỬ 1 LẦN' : 'MỚI'}
                         </span>
                       )}
                       {isLockedTool && (
@@ -9101,7 +9176,7 @@ function App() {
                 ⚡ Nạp gói từ 199k
               </button>
             </div>
-          ) : activeComposerToolId !== 'text-to-video' && activeComposerToolId !== 'reverse-video' && !hasFullToolAccess ? (
+          ) : activeComposerToolId !== 'text-to-video' && activeComposerToolId !== 'reverse-video' && !(activeComposerToolId === 'mother-in-law' && hasMotherInLawAccess) && !hasFullToolAccess ? (
             <div
               style={{
                 display: 'flex',
@@ -9126,7 +9201,15 @@ function App() {
                 }}
               >
                 <Lock size={15} style={{ color: '#fbbf24', flexShrink: 0 }} />
-                <span>Gói hiện tại không hỗ trợ tính năng này. Cần nạp gói VIP 499k để mở khóa.</span>
+                <span>
+                  {activeComposerToolId === 'mother-in-law'
+                    ? dramaTrialStatus.trialUsed
+                      ? 'Bạn đã dùng hết 1/1 lượt dùng thử Mẹ chồng nàng dâu. Cần nạp gói VIP 499k để tạo không giới hạn.'
+                      : !dramaTrialStatus.hasPaidPackage
+                      ? 'Nạp bất kỳ gói nào để nhận 1 lượt dùng thử Mẹ chồng nàng dâu, hoặc nạp gói VIP 499k để mở khóa không giới hạn.'
+                      : 'Gói hiện tại không hỗ trợ tính năng này. Cần nạp gói VIP 499k để mở khóa.'
+                    : 'Gói hiện tại không hỗ trợ tính năng này. Cần nạp gói VIP 499k để mở khóa.'}
+                </span>
               </div>
               <button
                 type="button"
@@ -10837,39 +10920,43 @@ function App() {
                       </div>
                     )}
 
-                    <div style={{ fontSize: '0.75rem', color: '#94a3b8', padding: '2px 2px 0' }}>
-                      🎬 Tự động viết kịch bản 6 cảnh &amp; dựng video hoàn chỉnh
+                    <div style={{ fontSize: '0.75rem', color: canUseDramaTrial ? '#6ee7b7' : '#94a3b8', fontWeight: canUseDramaTrial ? 600 : 400, padding: '2px 2px 0' }}>
+                      {canUseDramaTrial
+                        ? '🎁 Quà tặng trải nghiệm: Dùng thử miễn phí 1/1 lượt tạo phim Mẹ chồng nàng dâu 6 cảnh hoàn chỉnh!'
+                        : '🎬 Tự động viết kịch bản 6 cảnh & dựng video hoàn chỉnh'}
                     </div>
 
                     <div
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'space-between',
+                        justifyContent: hasFullToolAccess ? 'space-between' : 'flex-end',
                         gap: '8px',
                         borderTop: '1px solid rgba(255,255,255,0.05)',
                         paddingTop: '6px',
                       }}
                     >
-                      <button
-                        type="button"
-                        onClick={() => {
-                          window.location.hash = '#drama';
-                        }}
-                        style={{
-                          border: '1px solid rgba(251, 191, 36, 0.32)',
-                          borderRadius: '999px',
-                          padding: '4px 10px',
-                          fontSize: '0.7rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
-                          background: 'rgba(251, 191, 36, 0.12)',
-                          color: '#fde68a',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        📜 Xưởng kịch bản
-                      </button>
+                      {hasFullToolAccess && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            window.location.hash = '#drama';
+                          }}
+                          style={{
+                            border: '1px solid rgba(251, 191, 36, 0.32)',
+                            borderRadius: '999px',
+                            padding: '4px 10px',
+                            fontSize: '0.7rem',
+                            fontWeight: 600,
+                            cursor: 'pointer',
+                            background: 'rgba(251, 191, 36, 0.12)',
+                            color: '#fde68a',
+                            whiteSpace: 'nowrap',
+                          }}
+                        >
+                          📜 Xưởng kịch bản
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={handleQuickDramaStart}
