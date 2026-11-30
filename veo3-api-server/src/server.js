@@ -2823,10 +2823,10 @@ app.post('/api/drama/scripts', requireDramaAccess, async (req, res) => {
   }
 });
 
-// ─── MẸ CHỒNG NÀNG DÂU: KHO 5 TẬP MẪU & CHẾ ĐỘ DÙNG THỬ 1 LẦN (10s -> 3p) ───
+// ─── MẸ CHỒNG NÀNG DÂU: KHO 5 TẬP MẪU & CHẾ ĐỘ DÙNG THỬ MIỄN PHÍ 1 LẦN (5 PHÚT) ───
 const DRAMA_TRIAL_SAMPLES_PATH = path.resolve(__dirname, 'drama_trial_samples.json');
 const DRAMA_TRIAL_STATE_PATH = path.resolve(__dirname, 'drama_trial_state.json');
-const DRAMA_TRIAL_DURATION_SEC = Number(process.env.DRAMA_TRIAL_DURATION_SEC || 10);
+const DRAMA_TRIAL_DURATION_SEC = Number(process.env.DRAMA_TRIAL_DURATION_SEC || 300);
 let _dramaSamplesCache = { mtimeMs: 0, episodes: [] };
 
 function loadDramaTrialSamples() {
@@ -3242,13 +3242,13 @@ app.get('/api/drama/trial-status', requireDramaAccess, async (req, res) => {
       }
     }
 
-    const trialEligible = !hasFull && hasPaid && !trialUsed && samples.length > 0;
+    const trialEligible = !hasFull && !trialUsed && samples.length > 0;
     return res.json({
       hasFullAccess: hasFull,
       hasPaidPackage: hasPaid,
       trialEligible,
       trialUsed,
-      trialRemaining: (hasFull || trialUsed || !hasPaid) ? 0 : 1,
+      trialRemaining: (hasFull || trialUsed) ? 0 : 1,
       activeTrialJob,
       activeTrialScript,
       trialDurationSec: DRAMA_TRIAL_DURATION_SEC,
@@ -3266,13 +3266,6 @@ app.post('/api/drama/quick-start', requireDramaAccess, async (req, res) => {
     const uid = String(req.authUser.uid);
     const forceTrial = Boolean(req.body?.forceTrial) && Boolean(req.authUser.isSuperAdmin || req.authUser.isAdmin);
     if (!req.authUser.hasDramaVideoAccess || forceTrial) {
-      const hasPaid = await hasAnyPaidPackageForDramaTrial(req.authUser);
-      if (!hasPaid) {
-        return res.status(402).json({
-          error: 'Vui lòng nạp bất kỳ gói nào để nhận 1 lượt dùng thử Mẹ chồng nàng dâu (hoặc nâng cấp Gói VIP 499k/tháng để mở khóa không giới hạn)!',
-          code: 'DRAMA_SUBSCRIPTION_REQUIRED'
-        });
-      }
       const samples = loadDramaTrialSamples();
       if (samples.length === 0) {
         return res.status(503).json({

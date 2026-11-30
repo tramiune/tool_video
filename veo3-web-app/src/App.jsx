@@ -1865,7 +1865,7 @@ function App() {
     };
 
     pollQuickDramaJob();
-    interval = setInterval(pollQuickDramaJob, isTrialJob ? 1200 : 3500);
+    interval = setInterval(pollQuickDramaJob, isTrialJob ? 3000 : 3500);
     return () => {
       cancelled = true;
       if (interval) clearInterval(interval);
@@ -1888,7 +1888,7 @@ function App() {
     if (!hasMotherInLawAccess) {
       const msg = dramaTrialStatus.trialUsed
         ? 'Bạn đã sử dụng hết 1/1 lượt dùng thử Mẹ chồng nàng dâu! Đăng ký gói VIP 499k/1 tháng để tạo không giới hạn.'
-        : 'Nạp bất kỳ gói nào để nhận 1 lượt dùng thử Mẹ chồng nàng dâu, hoặc đăng ký gói 499k/1 tháng để mở hết quyền.';
+        : 'Gói của bạn không có quyền truy cập! Đăng ký gói 499k/1 tháng để được mở hết quyền.';
       showAccessDeniedToast(msg);
       setPricingModalBanner(msg);
       setShowPricingModal(true);
@@ -9203,10 +9203,10 @@ function App() {
                 <Lock size={15} style={{ color: '#fbbf24', flexShrink: 0 }} />
                 <span>
                   {activeComposerToolId === 'mother-in-law'
-                    ? dramaTrialStatus.trialUsed
+                    ? !user?.uid
+                      ? 'Đăng nhập để nhận ngay 1 lượt dùng thử miễn phí Mẹ chồng nàng dâu (không cần nạp gói)!'
+                      : dramaTrialStatus.trialUsed
                       ? 'Bạn đã dùng hết 1/1 lượt dùng thử Mẹ chồng nàng dâu. Cần nạp gói VIP 499k để tạo không giới hạn.'
-                      : !dramaTrialStatus.hasPaidPackage
-                      ? 'Nạp bất kỳ gói nào để nhận 1 lượt dùng thử Mẹ chồng nàng dâu, hoặc nạp gói VIP 499k để mở khóa không giới hạn.'
                       : 'Gói hiện tại không hỗ trợ tính năng này. Cần nạp gói VIP 499k để mở khóa.'
                     : 'Gói hiện tại không hỗ trợ tính năng này. Cần nạp gói VIP 499k để mở khóa.'}
                 </span>
