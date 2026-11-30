@@ -234,11 +234,19 @@ async function ensureCorsImageUrl(imgUrl, taskId, tag = 'start', targetRatio = '
   if (!imgUrl || typeof imgUrl !== 'string') return imgUrl;
   if (!imgUrl.startsWith('http')) return imgUrl;
   try {
-    const res = await fetch(imgUrl, {
-      headers: { 'User-Agent': 'Mozilla/5.0' }
-    });
-    if (!res.ok) return imgUrl;
-    const ab = await res.arrayBuffer();
+    const { res, ab } = await Promise.race([
+      (async () => {
+        const res = await fetch(imgUrl, {
+          headers: { 'User-Agent': 'Mozilla/5.0' },
+          signal: AbortSignal.timeout(15000)
+        });
+        if (!res.ok) return { res, ab: null };
+        const ab = await res.arrayBuffer();
+        return { res, ab };
+      })(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Image fetch timeout after 15s')), 15000))
+    ]);
+    if (!res.ok || !ab) return imgUrl;
     const rawBuf = Buffer.from(ab);
     const normalizedBuf = normalizeImageBufferForRatio(rawBuf, targetRatio);
     const finalBuf = normalizedBuf || rawBuf;
@@ -292,11 +300,14 @@ async function _executeSingleVideoViaAutoClick(task, taskId) {
     }
   } catch (_) {}
 
-  // Đảm bảo Chrome Profile đang mở làm Video còn đủ >= 10 credit
+  // Đảm bảo Chrome Profile đang mở làm Video còn đủ >= 10 credit (tối đa 10s timeout chống nghẽn queue)
   try {
-    await ensureActiveVideoProfileHasCredits({ allowWindowSwitch: _activeVideoCount <= 1 });
+    await Promise.race([
+      ensureActiveVideoProfileHasCredits({ allowWindowSwitch: _activeVideoCount <= 1 }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error("Profile credit check timeout after 10s")), 10000))
+    ]);
   } catch (profErr) {
-    logger.warn(`[AutoClick Video] Không thể kiểm tra/chuyển profile trước khi chạy: ${profErr.message}`);
+    logger.warn(`[AutoClick Video] Không thể kiểm tra/chuyển profile trước khi chạy (tiếp tục chạy task): ${profErr.message}`);
   }
 
   logger.info(`[AutoClick Video] 🚀 Khởi chạy task ${taskId} (STT: ${stt}, Ratio: ${ratio}, Active: ${_activeVideoCount}/${MAX_PARALLEL_VIDEO_TASKS}): "${prompt.slice(0, 40)}..."`);
@@ -328,6 +339,30 @@ async function _executeSingleVideoViaAutoClick(task, taskId) {
     };
     const proc = spawn('python3', args, { env });
 
+    let settled = false;
+    let safetyTimer = null;
+    const finishResolve = (val) => {
+      if (settled) return;
+      settled = true;
+      if (safetyTimer) clearTimeout(safetyTimer);
+      resolve(val);
+    };
+    const finishReject = (err) => {
+      if (settled) return;
+      settled = true;
+      if (safetyTimer) clearTimeout(safetyTimer);
+      reject(err);
+    };
+
+    // Hard watchdog 7 phút (Python timeout 5 phút + dư thời gian watermark/R2 upload) để tuyệt đối không bao giờ rò rỉ slot
+    safetyTimer = setTimeout(() => {
+      if (settled) return;
+      logger.error(`[AutoClick Video] ⏱️ Watchdog timeout 420s cho task ${taskId} (STT: ${stt}) — ép hủy tiến trình Python để giải phóng hàng đợi!`);
+      try { proc.kill('SIGTERM'); } catch (_) {}
+      setTimeout(() => { try { proc.kill('SIGKILL'); } catch (_) {} }, 2000);
+      finishReject(new Error('Hết thời gian chờ hệ thống tạo video. Vui lòng thử lại.'));
+    }, 420 * 1000);
+
     let stdout = '';
     let stderr = '';
 
@@ -343,6 +378,7 @@ async function _executeSingleVideoViaAutoClick(task, taskId) {
 
     proc.on('close', async (code) => {
       logger.info(`[AutoClick Video] Script kết thúc với exit code: ${code}`);
+      if (settled) return;
 
       if (code !== 0) {
         let rawErr = `Tiến trình tạo video gặp sự cố (mã ${code})`;
@@ -363,17 +399,15 @@ async function _executeSingleVideoViaAutoClick(task, taskId) {
           logger.warn(`[AutoClick Video] ⚠️ Liên tiếp ${_consecutiveFlowErrors}/2 task bị báo LỖI trực tiếp.`);
           if (_consecutiveFlowErrors >= 2 && _activeVideoCount <= 1) {
             _consecutiveFlowErrors = 0;
-            logger.info(`[AutoClick Video] 🔍 Kiểm tra lại số dư thực tế xem nick có hết credit không...`);
-            try {
-              await deductVideoCreditAndRotateIfNeeded(0, { allowWindowSwitch: _activeVideoCount <= 1 });
-            } catch (rotErr) {
-              logger.error(`[AutoClick Video] Lỗi kiểm tra/xoay Chrome Box: ${rotErr.message}`);
-            }
+            logger.info(`[AutoClick Video] 🔍 Kiểm tra lại số dư thực tế ở nền xem nick có hết credit không...`);
+            Promise.resolve()
+              .then(() => deductVideoCreditAndRotateIfNeeded(0, { allowWindowSwitch: _activeVideoCount <= 1 }))
+              .catch((rotErr) => logger.error(`[AutoClick Video] Lỗi kiểm tra/xoay Chrome Box: ${rotErr.message}`));
           }
         }
         const errObj = new Error(cleanMsg);
         if (isFlowErr) errObj.code = 'FLOW_TASK_ERROR';
-        return reject(errObj);
+        return finishReject(errObj);
       }
 
       try {
@@ -381,7 +415,7 @@ async function _executeSingleVideoViaAutoClick(task, taskId) {
         const filePath = result.file_path;
 
         if (!filePath || !fs.existsSync(filePath)) {
-          return reject(new Error('Tác phẩm đã xử lý nhưng hệ thống chưa lưu được kết quả. Vui lòng thử lại.'));
+          return finishReject(new Error('Tác phẩm đã xử lý nhưng hệ thống chưa lưu được kết quả. Vui lòng thử lại.'));
         }
 
         const fileSizeMB = (result.size / 1024 / 1024).toFixed(2);
@@ -409,15 +443,9 @@ async function _executeSingleVideoViaAutoClick(task, taskId) {
           logger.warn(`[AutoClick Video] Không thể xoá file tạm: ${delErr.message}`);
         }
 
-        // 4. Trừ 10 credit của Chrome Profile Video hiện tại & tự động đổi sang profile mới nếu hết credit
+        // 4. Trả kết quả NGAY LẬP TỨC trước khi đồng bộ credit (tránh mọi lỗi mạng Google One làm treo slot & nuốt video đã upload R2)
         _consecutiveFlowErrors = 0;
-        try {
-          await deductVideoCreditAndRotateIfNeeded(10, { allowWindowSwitch: _activeVideoCount <= 1 });
-        } catch (rotErr) {
-          logger.warn(`[AutoClick Video] Lỗi trừ credit / chuyển profile: ${rotErr.message}`);
-        }
-
-        resolve({
+        finishResolve({
           mediaId: taskId,
           url: r2Url,
           buffer,
@@ -425,15 +453,20 @@ async function _executeSingleVideoViaAutoClick(task, taskId) {
           r2Url,
           filename: result.filename
         });
+
+        // 5. Trừ 10 credit của Chrome Profile Video ở nền (không chặn task/queue)
+        Promise.resolve()
+          .then(() => deductVideoCreditAndRotateIfNeeded(10, { allowWindowSwitch: _activeVideoCount <= 1 }))
+          .catch((rotErr) => logger.warn(`[AutoClick Video] Lỗi trừ credit / chuyển profile: ${rotErr.message}`));
       } catch (err) {
         logger.error(`[AutoClick Video] Lỗi parse kết quả task ${taskId}: ${err.message}`);
-        reject(err);
+        finishReject(err);
       }
     });
 
     proc.on('error', (err) => {
       logger.error(`[AutoClick Video] Lỗi khởi chạy tiến trình Python: ${err.message}`);
-      reject(err);
+      finishReject(err);
     });
   });
 }
@@ -484,9 +517,12 @@ async function _executeSingleImageViaAutoClick(task, taskId) {
     }
   } catch (_) {}
 
-  // Đảm bảo cửa sổ Chrome Làm Ảnh (Profile 6) ở nửa màn hình phải (800, 27, 800x873) đang mở sẵn sàng
+  // Đảm bảo cửa sổ Chrome Làm Ảnh ở nửa màn hình phải (800, 27, 800x873) đang mở sẵn sàng (có timeout chống nghẽn)
   try {
-    await ensureImageChromeWindowOpen();
+    await Promise.race([
+      ensureImageChromeWindowOpen(),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('Image window check timeout after 15s')), 15000))
+    ]);
   } catch (profErr) {
     logger.warn(`[AutoClick Image] Không thể kiểm tra cửa sổ Chrome Ảnh trước khi chạy: ${profErr.message}`);
   }
@@ -541,6 +577,31 @@ async function _executeSingleImageViaAutoClick(task, taskId) {
     };
     const proc = spawn('python3', args, { env });
 
+    let settled = false;
+    let safetyTimer = null;
+    const finishResolve = (val) => {
+      if (settled) return;
+      settled = true;
+      if (safetyTimer) clearTimeout(safetyTimer);
+      resolve(val);
+    };
+    const finishReject = (err) => {
+      if (settled) return;
+      settled = true;
+      if (safetyTimer) clearTimeout(safetyTimer);
+      reject(err);
+    };
+
+    // Hard watchdog 260s (Python timeout 180s + dư thời gian watermark/R2 upload)
+    safetyTimer = setTimeout(() => {
+      if (settled) return;
+      cleanupTempRefs();
+      logger.error(`[AutoClick Image] ⏱️ Watchdog timeout 260s cho task ảnh ${taskId} (STT: ${stt}) — ép hủy tiến trình Python!`);
+      try { proc.kill('SIGTERM'); } catch (_) {}
+      setTimeout(() => { try { proc.kill('SIGKILL'); } catch (_) {} }, 2000);
+      finishReject(new Error('Hết thời gian chờ hệ thống tạo hình ảnh. Vui lòng thử lại.'));
+    }, 260 * 1000);
+
     let stdout = '';
     let stderr = '';
 
@@ -557,6 +618,7 @@ async function _executeSingleImageViaAutoClick(task, taskId) {
     proc.on('close', async (code) => {
       cleanupTempRefs();
       logger.info(`[AutoClick Image] Script kết thúc với exit code: ${code}`);
+      if (settled) return;
 
       if (code !== 0) {
         let rawErr = `Tiến trình tạo hình ảnh gặp sự cố (mã ${code})`;
@@ -574,7 +636,7 @@ async function _executeSingleImageViaAutoClick(task, taskId) {
         logger.error(`[AutoClick Image] ❌ Task ảnh ${taskId} thất bại: ${rawErr}`);
         const errObj = new Error(cleanMsg);
         if (isFlowErr) errObj.code = 'FLOW_TASK_ERROR';
-        return reject(errObj);
+        return finishReject(errObj);
       }
 
       try {
@@ -582,7 +644,7 @@ async function _executeSingleImageViaAutoClick(task, taskId) {
         const filePath = result.file_path;
 
         if (!filePath || !fs.existsSync(filePath)) {
-          return reject(new Error('Hình ảnh đã xử lý nhưng hệ thống chưa lưu được kết quả. Vui lòng thử lại.'));
+          return finishReject(new Error('Hình ảnh đã xử lý nhưng hệ thống chưa lưu được kết quả. Vui lòng thử lại.'));
         }
 
         const fileSizeKB = (result.size / 1024).toFixed(1);
@@ -612,7 +674,7 @@ async function _executeSingleImageViaAutoClick(task, taskId) {
           logger.warn(`[AutoClick Image] Không thể xoá file ảnh tạm: ${delErr.message}`);
         }
 
-        resolve({
+        finishResolve({
           mediaId: taskId,
           url: r2Url,
           buffer,
@@ -622,14 +684,14 @@ async function _executeSingleImageViaAutoClick(task, taskId) {
         });
       } catch (err) {
         logger.error(`[AutoClick Image] Lỗi parse kết quả task ảnh ${taskId}: ${err.message}`);
-        reject(err);
+        finishReject(err);
       }
     });
 
     proc.on('error', (err) => {
       cleanupTempRefs();
       logger.error(`[AutoClick Image] Lỗi khởi chạy tiến trình Python: ${err.message}`);
-      reject(err);
+      finishReject(err);
     });
   });
 }

@@ -361,7 +361,7 @@ const IMAGE_WIN_X = 800;
 const IMAGE_WIN_Y = 27;
 const IMAGE_WIN_W = 800;
 const IMAGE_WIN_H = 873;
-const DEFAULT_IMAGE_FLOW_URL = 'https://flow.google.com/project/479ede26-9ee3-445d-aac7-aefe81b136ce/tool/42295196-bb3c-489d-9b8f-7c498fa782e4';
+const DEFAULT_IMAGE_FLOW_URL = 'https://flow.google.com/project/baf080f7-106e-483e-a0bf-3c9b5d145807/tool/42295196-bb3c-489d-9b8f-7c498fa782e4';
 
 // Khoá toàn cục khi đang chuyển đổi Chrome Box để các task video sau phải chờ mở xong & ready 100%
 let _switchingPromise = null;
@@ -422,7 +422,8 @@ function isFlowBulkToolReadyOnScreen(mode = 'video') {
       'bright = sum(1 for (x, y) in pts if x < im.width and y < im.height and all(c > 190 for c in im.getpixel((x, y))))',
       'print("READY" if bright >= 2 else "WAIT")'
     ].join('; ');
-    const out = execSync(`DISPLAY=${disp} python3 -c '${pyCode}'`, { encoding: 'utf8', timeout: 4000 }).trim();
+    const xauth = process.env.XAUTHORITY || '/home/vpsuser/.Xauthority';
+    const out = execSync(`DISPLAY=${disp} XAUTHORITY=${xauth} python3 -c '${pyCode}'`, { encoding: 'utf8', timeout: 4000 }).trim();
     return out === 'READY';
   } catch (_) {
     return false;
@@ -682,7 +683,7 @@ function scanChromeProfiles() {
 
     profiles.push({
       profileDir: boxId,
-      userDataDir: boxDir,
+      userDataDir: prev?.userDataDir || boxDir,
       isIsolatedBox: true,
       name: prev?.customName || info.name || boxId,
       email: info.email || prev?.email || '',
@@ -772,7 +773,8 @@ function getProfilesState() {
 function getOpenChromeWindows() {
   try {
     const disp = getActiveDisplay();
-    const out = execSync(`DISPLAY=${disp} wmctrl -lG`, { encoding: 'utf8', timeout: 3000 });
+    const xauth = process.env.XAUTHORITY || '/home/vpsuser/.Xauthority';
+    const out = execSync(`DISPLAY=${disp} XAUTHORITY=${xauth} wmctrl -lG`, { encoding: 'utf8', timeout: 3000 });
     const lines = out.split('\n').map(l => l.trim()).filter(Boolean);
     const wins = [];
     for (const line of lines) {
@@ -874,26 +876,55 @@ async function _doSwitchVideoChromeWindow(targetProfile) {
     }
   }
 
-  // 2. Tắt sạch các tiến trình Chrome thuộc ~/chrome_boxes/ (đảm bảo không còn box cũ chạy ngầm)
+  // 2. Chỉ tắt các tiến trình Chrome Video thuộc ~/chrome_boxes/, TUYỆT ĐỐI KHÔNG đụng vào box Làm Ảnh (role === 'image')!
   try {
-    execSync(`pkill -f "${CHROME_BOXES_DIR}/" 2>/dev/null || true`, { timeout: 3000 });
+    const curState = getProfilesState();
+    const imgBoxDirs = new Set(
+      (curState.profiles || [])
+        .filter(p => p.role === 'image' || p.profileDir === 'lan_image')
+        .map(p => p.userDataDir)
+        .filter(Boolean)
+    );
+    const psOut = execSync("ps -eo pid,args", { encoding: "utf8", timeout: 3000 });
+    for (const line of psOut.split("\n")) {
+      const cmdPart = line.trim().replace(/^\d+\s+/, ""); if (!cmdPart.startsWith("/opt/google/chrome/chrome") || !cmdPart.includes(`--user-data-dir=${CHROME_BOXES_DIR}/`)) continue;
+      let isImgProc = false;
+      for (const dir of imgBoxDirs) {
+        if (line.includes(`--user-data-dir=${dir}`)) { isImgProc = true; break; }
+      }
+      if (isImgProc) continue;
+      const m = line.trim().match(/^(\d+)\s+/);
+      if (m) {
+        try { process.kill(parseInt(m[1], 10), "SIGTERM"); } catch (_) {}
+      }
+    }
   } catch (_) {}
 
   await new Promise(r => setTimeout(r, 1500));
 
-  // 3. Xoá lock file cũ và ép vị trí cửa sổ nửa trái (0, 27, 800x873)
-  for (const lockName of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) {
-    try { fs.unlinkSync(path.join(boxDir, lockName)); } catch (_) {}
+  // 3. Kiểm tra xem boxDir đã có Chrome đang chạy (dùng chung phiên với cửa sổ Ảnh) hay chưa
+  let boxAlreadyRunning = false;
+  try {
+    const psCheck = execSync("ps -eo args", { encoding: "utf8", timeout: 3000 });
+    boxAlreadyRunning = psCheck.split("\n").some(l => l.trim().startsWith("/opt/google/chrome/chrome") && l.includes(`--user-data-dir=${boxDir}`) && !l.includes("--type="));
+  } catch (_) {}
+
+  if (!boxAlreadyRunning) {
+    for (const lockName of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) {
+      try { fs.unlinkSync(path.join(boxDir, lockName)); } catch (_) {}
+    }
+    enforceBoxWindowPlacement(boxDir);
   }
-  enforceBoxWindowPlacement(boxDir);
 
   // 3.5. Xoay IP Proxy ThueCloud & đảm bảo Local Proxy Forwarder (127.0.0.1:18888) đang chạy
   const proxyResult = await rotateVideoProxyIp(boxId);
 
-  // 4. Khởi chạy Chrome với --user-data-dir độc lập + Proxy Xoay + cờ tối ưu chống lag trên VPS
+  // 4. Khởi chạy Chrome (nếu dùng chung box với cửa sổ Ảnh đang chạy, dùng --new-window để không đứt phiên)
   const args = [
     `--user-data-dir=${boxDir}`,
+    ...(boxAlreadyRunning ? ['--new-window'] : []),
     '--disable-extensions',
+    '--password-store=basic',
     '--no-first-run',
     '--no-default-browser-check',
     '--disable-smooth-scrolling',
@@ -1074,7 +1105,97 @@ function decryptChromeLinuxCookie(encBuf) {
 const _creditFetchCache = new Map();
 const _creditFetchInFlight = new Map();
 
-async function fetchRealFlowCreditsForProfile(profile, { force = false } = {}) {
+/**
+ * Tải HTML qua Node http/https với ép IPv4 (family: 4) và hard timeout hủy socket ngay lập tức.
+ * Khắc phục triệt để lỗi Node 22 Undici fetch() treo vĩnh viễn trên kết nối IPv6 Google half-open.
+ */
+function fetchHtmlWithHardTimeout(urlStr, headers = {}, timeoutMs = 8000, maxRedirects = 5) {
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let activeReq = null;
+    let activeRes = null;
+
+    const done = (err, val) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(hardTimer);
+      if (err) {
+        try { activeReq?.destroy(); } catch (_) {}
+        try { activeRes?.destroy(); } catch (_) {}
+        reject(err);
+      } else {
+        resolve(val);
+      }
+    };
+
+    const hardTimer = setTimeout(() => {
+      done(new Error(`Google One credit fetch hard timeout after ${timeoutMs}ms`));
+    }, timeoutMs);
+
+    const requestOnce = (currentUrl, hopsLeft) => {
+      if (settled) return;
+      let parsedUrl;
+      try {
+        parsedUrl = new URL(currentUrl);
+      } catch (e) {
+        return done(e);
+      }
+      const isHttps = parsedUrl.protocol === 'https:';
+      const client = isHttps ? https : http;
+      const reqHeaders = {
+        ...headers,
+        'Accept-Encoding': 'identity',
+        'Connection': 'close'
+      };
+      // Chỉ gửi Cookie sang domain google.com
+      if (!parsedUrl.hostname.endsWith('google.com')) {
+        delete reqHeaders.Cookie;
+      }
+
+      const req = client.request({
+        protocol: parsedUrl.protocol,
+        hostname: parsedUrl.hostname,
+        port: parsedUrl.port || (isHttps ? 443 : 80),
+        path: parsedUrl.pathname + parsedUrl.search,
+        method: 'GET',
+        headers: reqHeaders,
+        family: 4,
+        timeout: timeoutMs
+      }, (res) => {
+        activeRes = res;
+        const status = res.statusCode || 0;
+        const loc = res.headers.location;
+        if ([301, 302, 303, 307, 308].includes(status) && loc && hopsLeft > 0) {
+          res.resume();
+          try {
+            const nextUrl = new URL(loc, currentUrl).toString();
+            return requestOnce(nextUrl, hopsLeft - 1);
+          } catch (e) {
+            return done(e);
+          }
+        }
+
+        const chunks = [];
+        res.on('data', (chunk) => chunks.push(chunk));
+        res.on('end', () => {
+          done(null, Buffer.concat(chunks).toString('utf8'));
+        });
+        res.on('error', (err) => done(err));
+      });
+
+      activeReq = req;
+      req.on('timeout', () => {
+        done(new Error(`Google One socket timeout after ${timeoutMs}ms`));
+      });
+      req.on('error', (err) => done(err));
+      req.end();
+    };
+
+    requestOnce(urlStr, maxRedirects);
+  });
+}
+
+async function fetchRealFlowCreditsForProfile(profile, { force = false, timeoutMs = 10000 } = {}) {
   if (!profile) return { ok: false, reason: "missing_profile" };
   const cacheKey = String(profile.profileDir || profile.name || "default");
   const now = Date.now();
@@ -1087,24 +1208,43 @@ async function fetchRealFlowCreditsForProfile(profile, { force = false } = {}) {
     }
   }
   if (_creditFetchInFlight.has(cacheKey)) {
-    const sharedDetail = await _creditFetchInFlight.get(cacheKey);
-    if (sharedDetail && typeof sharedDetail.total === "number") {
-      profile.credits = sharedDetail.total;
-      profile.flowCreditsDetail = sharedDetail;
+    try {
+      const sharedDetail = await Promise.race([
+        _creditFetchInFlight.get(cacheKey),
+        new Promise((resolve) => setTimeout(() => resolve({ ok: false, reason: "in_flight_timeout", checkedAt: new Date().toISOString() }), timeoutMs))
+      ]);
+      if (sharedDetail && typeof sharedDetail.total === "number") {
+        profile.credits = sharedDetail.total;
+        profile.flowCreditsDetail = sharedDetail;
+      }
+      return sharedDetail;
+    } catch (_) {
+      return { ok: false, reason: "in_flight_error", checkedAt: new Date().toISOString() };
     }
-    return sharedDetail;
   }
 
-  const p = _doFetchRealFlowCreditsForProfile(profile, cacheKey);
+  let raceTimer = null;
+  const p = Promise.race([
+    _doFetchRealFlowCreditsForProfile(profile, cacheKey, Math.max(4000, timeoutMs - 1500)),
+    new Promise((resolve) => {
+      raceTimer = setTimeout(() => {
+        logger.warn(`[ProfileManager] ⏱️ Hết thời gian chờ đồng bộ Flow credit cho "${profile.name}" sau ${timeoutMs}ms (tự hủy lock in-flight)`);
+        resolve({ ok: false, reason: `timeout_${timeoutMs}ms`, checkedAt: new Date().toISOString() });
+      }, timeoutMs);
+    })
+  ]);
   _creditFetchInFlight.set(cacheKey, p);
   try {
     return await p;
   } finally {
-    _creditFetchInFlight.delete(cacheKey);
+    if (raceTimer) clearTimeout(raceTimer);
+    if (_creditFetchInFlight.get(cacheKey) === p) {
+      _creditFetchInFlight.delete(cacheKey);
+    }
   }
 }
 
-async function _doFetchRealFlowCreditsForProfile(profile, cacheKey) {
+async function _doFetchRealFlowCreditsForProfile(profile, cacheKey, httpTimeoutMs = 8000) {
   const cookiesPath = profile.isIsolatedBox
     ? path.join(profile.userDataDir, "Default", "Cookies")
     : path.join(profile.userDataDir, profile.profileDir, "Cookies");
@@ -1134,7 +1274,7 @@ async function _doFetchRealFlowCreditsForProfile(profile, cacheKey) {
       if (!val && r.encrypted_value) {
         try { val = decryptChromeLinuxCookie(Buffer.from(r.encrypted_value)); } catch (_) {}
       }
-      if (val && !map.has(r.name)) map.set(r.name, val);
+      if (val && /^[\x20-\x7E]+$/.test(val) && !map.has(r.name)) map.set(r.name, val);
     }
 
     if (!map.has("SID") && !map.has("__Secure-1PSID")) {
@@ -1154,18 +1294,13 @@ async function _doFetchRealFlowCreditsForProfile(profile, cacheKey) {
   }
 
   try {
-    const res = await fetch(GOOGLE_ONE_FLOW_CREDITS_URL, {
-      headers: {
-        "Cookie": cookieHeader,
-        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7"
-      },
-      redirect: "follow",
-      signal: AbortSignal.timeout(10000)
-    });
+    const html = await fetchHtmlWithHardTimeout(GOOGLE_ONE_FLOW_CREDITS_URL, {
+      "Cookie": cookieHeader,
+      "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
+      "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+      "Accept-Language": "vi-VN,vi;q=0.9,en-US;q=0.8,en;q=0.7"
+    }, httpTimeoutMs);
 
-    const html = await res.text();
     const ds0Match = html.match(/AF_initDataCallback\(\{key:\s*'ds:0'[\s\S]*?data:(\[[\s\S]*?\]),\s*sideChannel:/);
     if (!ds0Match) {
       profile.flowCreditsDetail = { ok: false, reason: "Phiên Google hết hạn hoặc chưa kích hoạt Flow", checkedAt: new Date().toISOString() };
@@ -1174,6 +1309,11 @@ async function _doFetchRealFlowCreditsForProfile(profile, cacheKey) {
 
     const parsed = JSON.parse(ds0Match[1]);
     const buckets = parsed?.[0] || [];
+    // Tránh nhầm trang đăng nhập Google (ds:0 là danh sách ngôn ngữ [["af","Afrikaans"],...]) thành 0 credit
+    if (typeof buckets?.[0]?.[0] !== "number" && typeof buckets?.[2]?.[0] !== "number") {
+      profile.flowCreditsDetail = { ok: false, reason: "Không đọc được credit trực tiếp từ cookie (Chrome vẫn đang chạy bình thường)", checkedAt: new Date().toISOString() };
+      return profile.flowCreditsDetail;
+    }
     const monthlyRemaining = Number(buckets?.[0]?.[0]) || 0;
     const monthlyLimit = Number(buckets?.[0]?.[3]) || 0;
     const topupRemaining = Number(buckets?.[1]?.[0]) || 0;
@@ -1218,21 +1358,53 @@ async function syncAllProfilesFlowCredits(stateInput = null) {
   return state;
 }
 
+function refreshActiveProfileCreditsInBackground(profileDir) {
+  if (!profileDir) return;
+  const snapState = getProfilesState();
+  const snapProf = snapState.profiles.find(p => p.profileDir === profileDir);
+  if (!snapProf) return;
+  fetchRealFlowCreditsForProfile(snapProf, { timeoutMs: 8000 })
+    .then((detail) => {
+      if (detail && detail.ok && typeof detail.total === "number") {
+        const freshState = getProfilesState();
+        const target = freshState.profiles.find(p => p.profileDir === profileDir);
+        if (target) {
+          target.credits = detail.total;
+          target.flowCreditsDetail = detail;
+          saveState(freshState);
+        }
+      }
+    })
+    .catch(() => {});
+}
+
 async function ensureActiveVideoProfileHasCredits({ allowWindowSwitch = true } = {}) {
   if (_switchingPromise) {
     logger.info("[ProfileManager] ⏳ Đang chờ quá trình chuyển đổi Chrome Box hoàn tất...");
-    try { await _switchingPromise; } catch (_) {}
+    try {
+      await Promise.race([
+        _switchingPromise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error("Switching timeout after 15s")), 15000))
+      ]);
+    } catch (_) {}
   }
 
   const state = getProfilesState();
   let active = state.profiles.find(p => p.role === "video" && p.isActiveVideo);
 
-  if (active) {
-    await fetchRealFlowCreditsForProfile(active);
-    saveState(state);
+  // KHÓA CỐ ĐỊNH NICK VIDEO: Không tự động đổi sang nick khác trong quá trình chạy!
+  if (!active) {
+    active = state.profiles.find(p => p.role === "video") || state.profiles.find(p => p.profileDir === "veo3_002");
+    if (active) {
+      active.role = "video";
+      active.isActiveVideo = true;
+      saveState(state);
+    }
   }
+  if (active) {
+    // Đồng bộ credit thực tế chạy nền (không bao giờ chặn luồng tạo video)
+    refreshActiveProfileCreditsInBackground(active.profileDir);
 
-  if (active && active.credits >= 10) {
     const openWins = getOpenChromeWindows();
     const hasVideoWinOpen = openWins.some(w => w.x < 400);
     if (!hasVideoWinOpen) {
@@ -1283,13 +1455,21 @@ let _imageOpeningPromise = null;
  */
 async function ensureImageChromeWindowOpen() {
   if (_imageOpeningPromise) {
-    try { return await _imageOpeningPromise; } catch (_) {}
+    try {
+      return await Promise.race([
+        _imageOpeningPromise,
+        new Promise((_, reject) => setTimeout(() => reject(new Error('Image window open wait timeout after 35s')), 35000))
+      ]);
+    } catch (_) {}
   }
-  _imageOpeningPromise = _doEnsureImageChromeWindowOpen();
+  const opening = _doEnsureImageChromeWindowOpen();
+  _imageOpeningPromise = opening;
   try {
-    return await _imageOpeningPromise;
+    return await opening;
   } finally {
-    _imageOpeningPromise = null;
+    if (_imageOpeningPromise === opening) {
+      _imageOpeningPromise = null;
+    }
   }
 }
 
@@ -1297,7 +1477,7 @@ async function _doEnsureImageChromeWindowOpen() {
   const disp = getActiveDisplay();
   const state = getProfilesState();
   const imgProfile = state.profiles.find(p => p.role === 'image')
-                  || state.profiles.find(p => p.profileDir === 'Profile 6');
+                  || state.profiles.find(p => p.profileDir === 'lan_image');
 
   const openWins = getOpenChromeWindows();
   const existingImgWin = openWins.find(w => w.x >= 400);
@@ -1330,44 +1510,45 @@ async function _doEnsureImageChromeWindowOpen() {
       if (fs.existsSync(extDir) && !fs.existsSync(extBakDir)) {
         try { fs.renameSync(extDir, extBakDir); } catch (_) {}
       }
-      for (const prefFile of ['Preferences', 'Secure Preferences']) {
-        const prefPath = path.join(profFolder, prefFile);
-        let pref = {};
-        if (fs.existsSync(prefPath)) {
-          try { pref = JSON.parse(fs.readFileSync(prefPath, 'utf8')); } catch (_) { pref = {}; }
-        } else if (prefFile === 'Secure Preferences') {
-          continue;
-        }
-        if (pref.extensions && pref.extensions.settings && typeof pref.extensions.settings === 'object') {
-          for (const [extId, extCfg] of Object.entries(pref.extensions.settings)) {
-            if (extCfg && (extCfg.location === 1 || extCfg.location === 4)) {
-              delete pref.extensions.settings[extId];
-            }
-          }
-        }
-        if (prefFile === 'Preferences') {
-          if (!pref.browser) pref.browser = {};
-          pref.browser.window_placement = { ...IMAGE_WINDOW_PLACEMENT };
-          if (!pref.download) pref.download = {};
-          pref.download.default_directory = path.join(os.homedir(), 'Downloads');
-          pref.download.prompt_for_download = false;
-        }
-        fs.writeFileSync(prefPath, JSON.stringify(pref), 'utf8');
+      // Chỉ ghi Preferences (KHÔNG sửa Secure Preferences để tránh cảnh báo Profile error occurred của Chrome)
+      const prefPath = path.join(profFolder, 'Preferences');
+      let pref = {};
+      if (fs.existsSync(prefPath)) {
+        try { pref = JSON.parse(fs.readFileSync(prefPath, 'utf8')); } catch (_) { pref = {}; }
       }
+      if (!pref.browser) pref.browser = {};
+      pref.browser.window_placement = { ...IMAGE_WINDOW_PLACEMENT };
+      if (!pref.profile) pref.profile = {};
+      pref.profile.exit_type = 'Normal';
+      pref.profile.exited_cleanly = true;
+      if (!pref.download) pref.download = {};
+      pref.download.default_directory = path.join(os.homedir(), 'Downloads');
+      pref.download.prompt_for_download = false;
+      fs.writeFileSync(prefPath, JSON.stringify(pref), 'utf8');
     }
   } catch (e) {
     logger.warn(`[ProfileManager] Không thể ghi Preferences cho Profile Ảnh: ${e.message}`);
   }
 
-  for (const lockName of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) {
-    try { fs.unlinkSync(path.join(userDataDir, lockName)); } catch (_) {}
+  let imgBoxAlreadyRunning = false;
+  try {
+    const psCheckImg = execSync("ps -eo args", { encoding: "utf8", timeout: 3000 });
+    imgBoxAlreadyRunning = psCheckImg.split("\n").some(l => l.trim().startsWith("/opt/google/chrome/chrome") && l.includes(`--user-data-dir=${userDataDir}`) && !l.includes("--type="));
+  } catch (_) {}
+
+  if (!imgBoxAlreadyRunning) {
+    for (const lockName of ['SingletonLock', 'SingletonCookie', 'SingletonSocket']) {
+      try { fs.unlinkSync(path.join(userDataDir, lockName)); } catch (_) {}
+    }
   }
 
   const videoWinIds = new Set(openWins.map(w => w.winId));
   const args = [
     `--user-data-dir=${userDataDir}`,
     ...(isBox ? [] : [`--profile-directory=${profileDirName}`]),
+    ...(imgBoxAlreadyRunning ? ['--new-window'] : []),
     '--disable-extensions',
+    '--password-store=basic',
     '--no-first-run',
     '--no-default-browser-check',
     '--disable-smooth-scrolling',
@@ -1427,17 +1608,19 @@ async function deductVideoCreditAndRotateIfNeeded(cost = 10, { allowWindowSwitch
     active.credits = 0;
   } else {
     active.credits = Math.max(0, oldCredits - cost);
-    const synced = await fetchRealFlowCreditsForProfile(active);
-    if (!synced || !synced.ok) {
-      active.credits = Math.max(0, oldCredits - cost);
-    }
   }
   active.lastUsedAt = new Date().toISOString();
   saveState(state);
 
   logger.info(`[ProfileManager] 💳 Cập nhật credit Chrome Box "${active.name}" (${active.profileDir}): ${oldCredits} → ${active.credits}`);
 
-  if (active.credits < 10 && allowWindowSwitch) {
+  // Đồng bộ lại số dư thực tế từ Google One ở nền (tuyệt đối không chặn việc trả video cho khách)
+  if (cost < 99999) {
+    refreshActiveProfileCreditsInBackground(active.profileDir);
+  }
+
+  // KHÓA CỐ ĐỊNH NICK VIDEO: Tuyệt đối không tự xoay nick trong quá trình chạy
+  if (false && active.credits < 10 && allowWindowSwitch) {
     await syncAllProfilesFlowCredits(state);
     if (cost >= 99999) active.credits = 0;
     saveState(state);

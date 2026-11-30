@@ -1612,7 +1612,8 @@ app.post('/api/generate-video', upload.fields([{ name: 'startImage', maxCount: 1
           .from('tasks')
           .select('*', { count: 'exact', head: true })
           .eq('user_id', parsedUserId)
-          .in('status', ['pending', 'processing', 'queued', 'generating', 'rendering']);
+          .in('status', ['pending', 'processing', 'queued', 'generating', 'rendering'])
+          .gte('created_at', Date.now() - 20 * 60 * 1000);
         activeCount = count || 0;
       } catch (_) {}
       if (activeCount >= 3) {
@@ -1680,7 +1681,8 @@ app.post('/api/generate-image', upload.single('referenceImage'), async (req, res
           .from('tasks')
           .select('*', { count: 'exact', head: true })
           .eq('user_id', parsedUserId)
-          .in('status', ['pending', 'processing', 'queued', 'generating', 'rendering']);
+          .in('status', ['pending', 'processing', 'queued', 'generating', 'rendering'])
+          .gte('created_at', Date.now() - 20 * 60 * 1000);
         activeCount = count || 0;
       } catch (_) {}
       if (activeCount >= 3) {
@@ -4915,17 +4917,20 @@ async function runVideoTask(taskId) {
           watermarkText
         });
       } else {
-        result = await generateVideoViaAutoClick({
-          id: taskId,
-          prompt: task.prompt,
-          model: 'veo_3_1_t2v_lite_low_priority',
-          aspectRatio: task.aspectRatio || '9:16',
-          startImage: task.startImage,
-          endImage: task.endImage,
-          sceneIndex: task.sceneIndex !== undefined ? task.sceneIndex : null,
-          projectId: task.projectId || process.env.GFLOW_PROJECT_1 || null,
-          watermarkText
-        });
+        result = await Promise.race([
+          generateVideoViaAutoClick({
+            id: taskId,
+            prompt: task.prompt,
+            model: 'veo_3_1_t2v_lite_low_priority',
+            aspectRatio: task.aspectRatio || '9:16',
+            startImage: task.startImage,
+            endImage: task.endImage,
+            sceneIndex: task.sceneIndex !== undefined ? task.sceneIndex : null,
+            projectId: task.projectId || process.env.GFLOW_PROJECT_1 || null,
+            watermarkText
+          }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('Hết thời gian chờ hệ thống tạo video. Vui lòng thử lại.')), 450 * 1000))
+        ]);
       }
 
       const r2Url = result.r2Url;
