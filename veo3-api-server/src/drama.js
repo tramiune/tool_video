@@ -174,22 +174,22 @@ async function generateDramaScript({ topic, channelType = 'drama' }) {
       '       - `imagePrompt` (Ảnh Start Cảnh 1) & `endImagePrompt` (Ảnh End Cảnh 1): Góc máy TOÀN CẢNH / TRUNG CẢNH RỘNG (Wide Shot) thấy rõ CẢ 3 NGƯỜI (Mẹ chồng, Con dâu, và Chồng) trong phòng khách/phòng ăn Việt Nam để thiết lập ngoại hình và trang phục của cả 3 nhân vật ngay từ đầu.',
       '    2. Cảnh 2 (index 1 - `shotType: "zoom_in_3_to_1"` - Từ 3 người ZOOM VỀ 1 người):',
       '       - `imagePrompt` (Ảnh Start Cảnh 2): Đang là góc rộng CẢ 3 NGƯỜI (nối mượt từ cuối Cảnh 1).',
-      '       - `endImagePrompt` (Ảnh End Cảnh 2): Máy quay ZOOM CẬN VỀ 1 NGƯỜI (Medium Close-up focused on 1 single character — ví dụ Mẹ chồng hoặc Con dâu đang nói câu thoại điểm nhấn).',
+      '       - `endImagePrompt` (Ảnh End Cảnh 2): Máy quay ZOOM QUANG HỌC CẬN CẢNH TỪ NGỰC TRỞ LÊN (Tight chest-up / shoulders-up optical camera zoom-in) vào đúng 1 nhân vật đang nói TẠI ĐÚNG VỊ TRÍ VÀ HƯỚNG NGỒI/ĐỨNG HIỆN TẠI của họ trong ảnh đầu. TUYỆT ĐỐI KHÔNG đảo ngược trái-phải căn phòng, KHÔNG xoay góc máy ra sau lưng, KHÔNG dọn sạch/dịch chuyển bàn ăn, ghế hay đồ vật nền.',
       '       - `videoPrompt` (Video Cảnh 2): Máy quay từ khung hình 3 người ở ảnh đầu từ từ zoom cận về 1 người ở ảnh cuối (Smooth cinematic camera push-in / zoom-in from all 3 characters to 1 character).',
       '    3. Cảnh 3 (index 2 - `shotType: "zoom_out_1_to_3"` - Từ 1 người ZOOM RỘNG RA LẠI 3 người):',
       '       - `imagePrompt` (Ảnh Start Cảnh 3): Đang là góc ZOOM CẬN 1 NGƯỜI (nối mượt từ cuối Cảnh 2).',
-      '       - `endImagePrompt` (Ảnh End Cảnh 3): Máy quay ZOOM RỘNG TỪ 1 NGƯỜI RA LẠI CẢ 3 NGƯỜI (Camera pulls back / zooms out to a Wide Shot revealing all 3 characters: Mother-in-law, Daughter-in-law, and Husband together in the room).',
+      '       - `endImagePrompt` (Ảnh End Cảnh 3): Máy quay ZOOM RỘNG TỪ 1 NGƯỜI RA LẠI ĐÚNG KHUNG HÌNH TOÀN CẢNH CẢ 3 NGƯỜI BAN ĐẦU (Camera pulls back to the EXACT same wide framing and exact room/table/furniture/props layout with all 3 characters in their exact original seats/positions — chỉ thay đổi biểu cảm khuôn mặt và cử chỉ tay tự nhiên, KHÔNG thêm/bớt/dịch chuyển bát đĩa hay bàn ghế).',
       '       - `videoPrompt` (Video Cảnh 3): Máy quay từ cận cảnh 1 người ở ảnh đầu zoom rộng ra toàn cảnh cả 3 người ở ảnh cuối (Smooth cinematic camera pull-back / zoom-out from 1 character back to all 3 characters).',
       '    4. Cảnh 4 (index 3 - `shotType: "zoom_in_3_to_1"` - Lại từ 3 người ZOOM VỀ 1 người):',
       '       - `imagePrompt` (Ảnh Start Cảnh 4): Đang là góc rộng CẢ 3 NGƯỜI (nối mượt từ cuối Cảnh 3).',
-      '       - `endImagePrompt` (Ảnh End Cảnh 4): Máy quay ZOOM CẬN VỀ 1 NGƯỜI (Medium Close-up focused on 1 character ở đoạn cao trào đối đáp).',
+      '       - `endImagePrompt` (Ảnh End Cảnh 4): Máy quay ZOOM QUANG HỌC CẬN CẢNH TỪ NGỰC TRỞ LÊN (Tight chest-up / shoulders-up optical camera zoom-in) vào đúng 1 nhân vật ở đoạn cao trào TẠI ĐÚNG VỊ TRÍ & HƯỚNG MẶT HIỆN TẠI của họ, giữ nguyên 100% hướng trái-phải căn phòng và đồ vật phía sau, KHÔNG lật phòng, KHÔNG dời bàn ghế.',
       '       - `videoPrompt` (Video Cảnh 4): Máy quay zoom mượt từ 3 người về 1 người (Smooth cinematic camera push-in / zoom-in from 3 characters to 1 character).',
       '    5. Cảnh 5 (index 4 - `shotType: "zoom_out_1_to_3"` - Lại từ 1 người ZOOM RỘNG RA 3 người):',
       '       - `imagePrompt` (Ảnh Start Cảnh 5): Đang là góc ZOOM CẬN 1 NGƯỜI (nối mượt từ cuối Cảnh 4).',
-      '       - `endImagePrompt` (Ảnh End Cảnh 5): Máy quay ZOOM RỘNG TỪ 1 NGƯỜI RA LẠI CẢ 3 NGƯỜI (Camera pulls back / zooms out to Wide Shot showing all 3 characters together).',
+      '       - `endImagePrompt` (Ảnh End Cảnh 5): Máy quay ZOOM RỘNG TỪ 1 NGƯỜI RA LẠI ĐÚNG KHUNG HÌNH TOÀN CẢNH CẢ 3 NGƯỜI BAN ĐẦU, giữ cố định 100% vị trí đồ đạc, bàn ghế, bát đĩa trên bàn và chỗ đứng/ngồi của 3 nhân vật (chỉ đổi biểu cảm & cử chỉ tay, TUYỆT ĐỐI KHÔNG tự mọc thêm nồi/đĩa/khay mới hay làm biến mất đồ vật sẵn có).',
       '       - `videoPrompt` (Video Cảnh 5): Máy quay zoom mượt từ 1 người ở ảnh đầu mở rộng ra cả 3 người ở ảnh cuối (Smooth cinematic camera pull-back / zoom-out from 1 character back to all 3 characters).',
       '    6. Cảnh 6 (index 5 - `shotType: "wide_3"` - Kết thúc đủ 3 người):',
-      '       - Giữ góc rộng có đủ CẢ 3 NGƯỜI tương tác tự nhiên khép lại tập phim.',
+      '       - Giữ NGUYÊN góc rộng, vị trí bàn ghế, đồ ăn trên bàn và chỗ đứng/ngồi của cả 3 nhân vật như Cảnh 5, chỉ cập nhật nụ cười hòa thuận, ánh mắt và cử chỉ tay tự nhiên để khép lại tập phim.',
       '- YÊU CẦU RÕ RÀNG VỀ GIỚI TÍNH & VAI TRÒ NHÂN VẬT KHI VIẾT PROMPT TIẾNG ANH:',
       '  * Khi viết imagePrompt, endImagePrompt và videoPrompt bằng tiếng Anh, TUYỆT ĐỐI KHÔNG chỉ viết tên riêng tiếng Việt (vì AI tạo ảnh sẽ nhầm giới tính con dâu thành đàn ông). BẮT BUỘC mỗi lần nhắc tên nhân vật phải ghi kèm cụm mô tả giới tính + vai trò + trang phục bằng tiếng Anh, ví dụ: "the elderly mother-in-law woman Bà Lan (60yo female in green blouse)", "the young daughter-in-law woman Mai (26yo young woman with long hair in pastel pink blouse)", "the young husband man Huy (29yo man in blue polo shirt)".',
       '- YÊU CẦU QUAN TRỌNG VỀ THOẠI (DIALOGUE):',
@@ -200,7 +200,7 @@ async function generateDramaScript({ topic, channelType = 'drama' }) {
       '- ĐA DẠNG HÓA TƯ THẾ & TƯƠNG TÁC TỰ NHIÊN VỚI BỐI CẢNH (Contextual Posing & Natural Props):',
       '  * Phân chia tư thế thực tế theo cốt truyện từng cảnh: Ví dụ Mẹ chồng ngồi trên ghế sofa hoặc bàn ăn cầm tách trà; Con dâu đứng gần bàn ăn hoặc quầy bếp bê đĩa hoa quả / múc canh với vẻ mặt lễ phép, chăm chú; Chồng đứng hoặc ngồi gần đó mỉm cười hòa giải.',
       '  * Tạo chiều sâu khung hình (Layering & Depth) và ngôn ngữ cơ thể hướng về nhau.',
-      '- Giữ tính liên tục của bối cảnh & nhân vật (Spatial Continuity): Giữ nguyên căn phòng, đồ đạc nội thất, phong cách trang phục và diện mạo 3D CGI của cả 3 nhân vật qua tất cả các cảnh.',
+      '- Giữ tính liên tục TUYỆT ĐỐI của bối cảnh, đồ đạc & đạo cụ (STRICT SPATIAL & PROP CONTINUITY): Trong TẤT CẢ 6 cảnh, mọi đồ đạc nội thất (bàn ăn, ghế, tủ, cửa sổ, rèm, tranh tường, đèn thả, chậu cây) và mọi vật dụng trên bàn (bát, đĩa, nồi, ấm trà, chén, đũa) PHẢI ĐỨNG YÊN 100% TẠI ĐÚNG VỊ TRÍ CŨ. Tuyệt đối KHÔNG viết hành động làm xuất hiện nồi/đĩa/khay mới hay làm biến mất đồ đang cầm, KHÔNG di chuyển ghế/chỗ ngồi nhân vật sang vị trí khác giữa ảnh đầu và ảnh cuối.',
       '- TUYỆT ĐỐI KHÔNG ĐƯỢC chứa bất kỳ chữ viết, tên nhân vật hiển thị dưới dạng chữ, nhãn tên, phụ đề hay watermark nào trong toàn bộ baseImagePrompt, imagePrompt, endImagePrompt và videoPrompt (No text, no subtitles, no names as labels, no written words on screen, no overlay text).',
       '- KHUNG HÌNH ĐƠN TRÀN VIỀN 9:16 (Full-bleed Single Shot Only): Toàn bộ imagePrompt và endImagePrompt chỉ mô tả một bức ảnh 3D CGI đơn lẻ duy nhất tràn kín khung dọc 9:16 từ trần nhà xuống sàn nhà (full-bleed vertical 9:16 portrait, no top or bottom blur bars, no letterbox). Tuyệt đối KHÔNG viết prompt dạng chuỗi khung hình, không phân chia frame (no split screen, no collage, no panels, no triptych, no sequence).'
     ];
@@ -666,7 +666,8 @@ async function runDramaJob(jobId) {
         if (!endImageUrl || !endImgExists) {
           const rawShotType = String(scene?.shotType || '').trim().toLowerCase();
           const isZoomOutScene = rawShotType === 'zoom_out_1_to_3' || (!rawShotType && (index === 2 || index === 4));
-          const endRefImages = [startImageUrl];
+          let endRefImages = [startImageUrl];
+          let hasWideAnchor = false;
           if (isZoomOutScene && index > 0) {
             const wideAnchorUrl =
               job.scenes[index - 1]?.startImageUrl ||
@@ -676,7 +677,10 @@ async function runDramaJob(jobId) {
               job.scenes[0]?.imageUrl ||
               null;
             if (wideAnchorUrl && wideAnchorUrl !== startImageUrl) {
-              endRefImages.push(wideAnchorUrl);
+              // Đặt ảnh toàn cảnh gốc (wideAnchorUrl) làm Reference Image 1 để khóa cứng 100% bố cục phòng & đồ đạc,
+              // và đặt ảnh cận startImageUrl làm Reference Image 2 để nối biểu cảm/nhân vật mượt mà
+              endRefImages = [wideAnchorUrl, startImageUrl];
+              hasWideAnchor = true;
             }
           }
 
@@ -685,7 +689,7 @@ async function runDramaJob(jobId) {
             job: { ...job, characters: job.characters || [] },
             sceneIndex: index,
             taskType: 'endImage',
-            prompt: buildScenePrompt(job, scene, 'endImage', index),
+            prompt: buildScenePrompt(job, scene, 'endImage', index, { hasWideAnchor }),
             extraTaskData: {
               userId: job.userId,
               email: job.userEmail || null,
@@ -1085,10 +1089,11 @@ function enrichPromptWithCharacterRoles(rawPrompt, characters) {
   return text;
 }
 
-function buildScenePrompt(job, scene, mediaType, sceneIndex = null) {
+function buildScenePrompt(job, scene, mediaType, sceneIndex = null, options = {}) {
   const baseImagePrompt = sanitizeDramaPromptForFlow(job.baseImagePrompt || '');
   const characters = Array.isArray(job.characters) ? job.characters.filter(c => String(c.name || '').trim()) : [];
   const characterManifest = characters.map((c, idx) => getCharacterEnglishTag(c, idx)).join('; ');
+  const hasWideAnchor = Boolean(options && options.hasWideAnchor);
 
   const actualIndex = (sceneIndex !== null && sceneIndex !== undefined)
     ? Number(sceneIndex)
@@ -1136,47 +1141,58 @@ function buildScenePrompt(job, scene, mediaType, sceneIndex = null) {
   } else if (isEndImageTask) {
     const rawEndPrompt = String(scene.endImagePrompt || '').trim() || String(scene.videoPrompt || scene.description || '').trim();
     const cleanedEndAction = enrichPromptWithCharacterRoles(rawEndPrompt, characters)
-      .replace(/^(3D\s+animated\s+CGI\s+movie\s+style,\s*vertical\s*9:16:\s*)+/i, '')
-      .replace(/^(Same\s+exact\s+3D\s+animated\s+CGI\s+vertical\s+9:16\s+scene[^:]*:\s*)+/i, '')
-      .replace(/^(A\s+(medium|wide|close-up|locked)\s+shot\s+of\s+)/i, '')
+      .replace(/^(3D\s+animated\s+CGI\s+movie\s+style(?:\d+:\d+|[^:])*:\s*)+/i, '')
+      .replace(/^(Same\s+exact\s+3D\s+animated\s+CGI(?:\d+:\d+|[^:])*:\s*)+/i, '')
+      .replace(/^((A\s+)?(steady\s+|warm\s+|cozy\s+)?(medium\s+close-up|medium-full|medium|wide|close-up|locked)\s+(shot|portrait|framing)\s+(of|inside|in|revealing|showing|focused\s+solely\s+on|focused\s+on)\s+)/i, '')
       .trim();
 
     if (isZoomOut1To3) {
-      parts.push(
-        'CAMERA ZOOM-OUT / PULL-BACK IMAGE-TO-IMAGE EXPANSION FROM THE 1-PERSON REFERENCE START FRAME TO ALL 3 CHARACTERS (3D animated CGI movie style, full-bleed vertical 9:16): ' +
-        'The reference start image is zoomed in on 1 character. For this END FRAME, ZOOM THE CAMERA OUT (pull back to a wide medium-full shot) in the EXACT SAME Vietnamese room environment and warm lighting so that ALL 3 FAMILY CHARACTERS are now clearly visible together in the frame.'
-      );
+      if (hasWideAnchor) {
+        parts.push(
+          'STRICT PIXEL-LOCKED IMAGE-TO-IMAGE EDIT OF REFERENCE IMAGE 1 (MASTER WIDE ROOM SHOT) WITH EXPRESSION CONTINUITY FROM REFERENCE IMAGE 2 (CLOSE-UP START FRAME) — 3D animated CGI movie style, full-bleed vertical 9:16: ' +
+          'Reference Image 1 is the EXACT MASTER ROOM & TABLE LAYOUT. Keep 100% of Reference Image 1\'s exact camera angle, left-to-right orientation, walls, window, curtains, hanging lamps, wall photo frames, plants, cabinet, dining table, wooden chairs, and EVERY SINGLE bowl, dish, plate, pot, teapot, cup, tray, and utensil in their EXACT pixel positions. ' +
+          'DO NOT move, shift, rotate, mirror, resize, add, or remove ANY furniture, wall decor, chairs, or tabletop items from Reference Image 1. ' +
+          'Keep all 3 characters in their EXACT same seats/standing positions and exact outfits from Reference Image 1 (matching the close-up character from Reference Image 2).'
+        );
+      } else {
+        parts.push(
+          'CAMERA ZOOM-OUT / PULL-BACK IMAGE-TO-IMAGE EXPANSION FROM THE 1-PERSON REFERENCE START FRAME TO ALL 3 CHARACTERS (3D animated CGI movie style, full-bleed vertical 9:16): ' +
+          'The reference start image is zoomed in on 1 character. For this END FRAME, ZOOM THE CAMERA OUT straight back along the EXACT SAME optical axis and left-to-right orientation (NEVER mirror/flip the room or move/rearrange furniture or tabletop dishes) so that ALL 3 FAMILY CHARACTERS are clearly visible together in the exact same Vietnamese room.'
+        );
+      }
       if (characterManifest) {
-        parts.push(`All 3 characters visible in this wide end frame (keep 100% exact 3D CGI face, hairstyle, and outfit of the character from the reference start image): ${characterManifest}.`);
+        parts.push(`All 3 characters visible in this wide end frame (100% identical 3D CGI faces, hairstyles, outfits, and original left/center/right spots): ${characterManifest}.`);
       }
       parts.push(
-        `End-of-scene action and natural staging of all 3 characters in the room: ${cleanedEndAction}`
+        `ONLY update the 3 characters' facial expressions, eye gaze, and natural small hand/head gestures at the end of this moment (do NOT spawn new pots/dishes/props or remove existing items): ${cleanedEndAction}`
       );
       parts.push(
-        'Single unified full-bleed vertical 9:16 3D animated CGI wide shot showing all 3 characters (mother-in-law, daughter-in-law, and husband) interacting naturally in the same room. ABSOLUTELY NO top or bottom blur bars, NO letterbox, NO split screen, NO collage, NO borders, NO text.'
+        'Single unified full-bleed vertical 9:16 3D animated CGI wide shot with 100% locked room furniture, fixed table props, and fixed camera framing. ABSOLUTELY NO top or bottom blur bars, NO letterbox, NO split screen, NO collage, NO borders, NO text.'
       );
     } else if (isZoomIn3To1) {
       parts.push(
-        'CAMERA ZOOM-IN / PUSH-IN IMAGE-TO-IMAGE EDIT FROM THE 3-PERSON WIDE START FRAME TO 1 SINGLE CHARACTER (3D animated CGI movie style, full-bleed vertical 9:16): ' +
-        'From the wide reference start image, ZOOM THE CAMERA IN to a medium close-up focused on 1 single character in the exact same room background and lighting, preserving 100% of that character\'s exact 3D CGI face, hairstyle, and clothing from the reference start image.'
+        'STRICT OPTICAL CAMERA ZOOM-IN (TIGHTER LENS CROP) FROM THE REFERENCE WIDE SHOT TO 1 SINGLE CHARACTER (3D animated CGI movie style, full-bleed vertical 9:16): ' +
+        'Treat the reference start image as a COMPLETELY FROZEN 3D FILM SET. Simply zoom the camera lens straight IN to a tight chest-up / shoulders-up close-up focused on 1 single character AT THEIR EXACT POSITION AND FACING DIRECTION in the reference image. ' +
+        'MANDATORY SPATIAL & FURNITURE LOCK: Keep 100% of the EXACT same camera viewing direction and LEFT-TO-RIGHT room orientation from the reference image — ABSOLUTELY DO NOT mirror or flip the room left-to-right, DO NOT orbit behind the character, DO NOT move/rotate the dining table or chairs, DO NOT wipe or clear dishes/bowls/food off the table, and DO NOT move windows, kitchen doorway, wall frames, plants, or hanging lamps. ' +
+        'Preserve 100% of that character\'s exact 3D CGI face, hairstyle, outfit, and whatever exact background wall/decor/table items naturally sit behind or in front of them in the zoomed crop (naturally softer depth of field due to tighter lens); the other characters simply fall outside the tighter zoomed frame edges.'
       );
       parts.push(
-        `Medium close-up focus on 1 character at the end of this moment: ${cleanedEndAction}`
+        `ONLY update this 1 character's facial expression, eye gaze, and subtle hand gesture inside the tight zoomed crop: ${cleanedEndAction}`
       );
       parts.push(
-        'Single unified full-bleed vertical 9:16 3D animated CGI medium close-up shot focused on 1 character. ABSOLUTELY NO top or bottom blur bars, NO letterbox, NO split screen, NO collage, NO borders, NO text.'
+        'Single unified full-bleed vertical 9:16 3D animated CGI tight chest-up close-up shot matching 100% of the reference image\'s room orientation, furniture, and props. ABSOLUTELY NO top or bottom blur bars, NO letterbox, NO split screen, NO collage, NO borders, NO text.'
       );
     } else {
       parts.push(
-        'STRICT IMAGE-TO-IMAGE EDIT OF THE REFERENCE START FRAME (3D animated CGI movie style, full-bleed vertical 9:16): ' +
-        'Keep 100% of the EXACT same room background, wall decor, furniture, lighting, locked camera angle, character positions, 3D CGI faces, hairstyles, and exact clothing patterns/colors from the reference start image. ' +
-        'DO NOT redraw or change the room background, wall items, furniture, or character outfits.'
+        'STRICT PIXEL-LOCKED IMAGE-TO-IMAGE EDIT OF THE REFERENCE START FRAME (3D animated CGI movie style, full-bleed vertical 9:16): ' +
+        'Keep 100% of the EXACT same locked camera angle, left-to-right room orientation, walls, window, curtains, hanging lamps, wall photo frames, plants, cabinet, dining table, chairs, and EVERY SINGLE dish, bowl, pot, teapot, cup, tray, and utensil in their EXACT pixel positions from the reference start image. ' +
+        'ABSOLUTELY DO NOT redraw, shift, rotate, add, remove, or swap ANY furniture, chairs, tabletop props, handheld items, wall decor, or character seating/standing positions. If a character holds an object in the reference image, keep it physically consistent (never make objects vanish or spawn new pots/dishes out of thin air).'
       );
       parts.push(
-        `Only update the characters' facial expressions, eye gaze, and natural hand/body gesture at the end of this 8-second dialogue moment: ${cleanedEndAction}`
+        `ONLY update the characters' facial expressions, eye gaze, and subtle hand/head gestures at the end of this 8-second dialogue moment: ${cleanedEndAction}`
       );
       parts.push(
-        'Single unified full-bleed vertical 9:16 3D animated CGI shot matching the exact composition, room setting, and outfits of the reference start image. ABSOLUTELY NO top or bottom blur bars, NO letterbox, NO split screen, NO collage, NO borders, NO text.'
+        'Single unified full-bleed vertical 9:16 3D animated CGI shot matching 100% of the exact room composition, locked furniture/props, and character outfits of the reference start image. ABSOLUTELY NO top or bottom blur bars, NO letterbox, NO split screen, NO collage, NO borders, NO text.'
       );
     }
   } else {
@@ -1347,7 +1363,8 @@ async function generateSceneMedia({
 
       const rawShotType = String(scene?.shotType || '').trim().toLowerCase();
       const isZoomOutScene = rawShotType === 'zoom_out_1_to_3' || (!rawShotType && (sceneIndex === 2 || sceneIndex === 4));
-      const endRefImages = [startImg];
+      let endRefImages = [startImg];
+      let hasWideAnchor = false;
       if (isZoomOutScene && sceneIndex > 0 && Array.isArray(script.scenes)) {
         const wideAnchorUrl =
           script.scenes[sceneIndex - 1]?.startImageUrl ||
@@ -1357,7 +1374,8 @@ async function generateSceneMedia({
           script.scenes[0]?.imageUrl ||
           null;
         if (wideAnchorUrl && wideAnchorUrl !== startImg) {
-          endRefImages.push(wideAnchorUrl);
+          endRefImages = [wideAnchorUrl, startImg];
+          hasWideAnchor = true;
         }
       }
 
@@ -1366,7 +1384,7 @@ async function generateSceneMedia({
         job,
         sceneIndex,
         taskType: 'endImage',
-        prompt: buildScenePrompt(job, scene, 'endImage', sceneIndex),
+        prompt: buildScenePrompt(job, scene, 'endImage', sceneIndex, { hasWideAnchor }),
         extraTaskData: {
           userId,
           email: userEmail || null,
