@@ -9047,62 +9047,6 @@ function App() {
                 </button>
               </div>
             </div>
-
-            {(() => {
-              const isCurrentToolLocked =
-                activeComposerToolId === 'reverse-video'
-                  ? !hasPrompt199kAccess
-                  : activeComposerToolId !== 'text-to-video' && !hasFullToolAccess;
-              if (isCurrentToolLocked) return null;
-              if (!activeComposerTool.badgeText && activeComposerToolId !== 'mother-in-law') return null;
-              return (
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: '8px',
-                  flexWrap: 'wrap',
-                  paddingTop: '2px',
-                }}
-              >
-                <div
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '5px',
-                    fontSize: '0.7rem',
-                    color: '#38bdf8',
-                    fontWeight: 600,
-                  }}
-                >
-                  <Sparkles size={12} style={{ flexShrink: 0 }} />
-                  <span>{activeComposerTool.badgeText || 'Tự động tối ưu Prompt theo chủ đề'}</span>
-                </div>
-
-                {activeComposerToolId === 'mother-in-law' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      window.location.hash = '#drama';
-                    }}
-                    style={{
-                      border: '1px solid rgba(251, 191, 36, 0.35)',
-                      borderRadius: '999px',
-                      padding: '3px 10px',
-                      fontSize: '0.68rem',
-                      fontWeight: 600,
-                      cursor: 'pointer',
-                      background: 'rgba(251, 191, 36, 0.16)',
-                      color: '#fde68a',
-                    }}
-                  >
-                    📜 Mở Xưởng kịch bản nhiều cảnh ➔
-                  </button>
-                )}
-              </div>
-              );
-            })()}
           </div>
 
           {/* Nếu Tạo Prompt / Video thành Prompt đang khóa (!hasPrompt199kAccess) -> Hiện thông báo mở khóa ngay trong Composer (giống aquaai.vn) */}
@@ -10893,49 +10837,61 @@ function App() {
                       </div>
                     )}
 
+                    <div style={{ fontSize: '0.75rem', color: '#94a3b8', padding: '2px 2px 0' }}>
+                      🎬 Tự động viết kịch bản 6 cảnh &amp; dựng video hoàn chỉnh
+                    </div>
+
                     <div
                       style={{
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'space-between',
-                        gap: '10px',
-                        flexWrap: 'wrap',
-                        padding: '2px 4px',
+                        gap: '8px',
+                        borderTop: '1px solid rgba(255,255,255,0.05)',
+                        paddingTop: '6px',
                       }}
                     >
-                      <span
+                      <button
+                        type="button"
+                        onClick={() => {
+                          window.location.hash = '#drama';
+                        }}
                         style={{
-                          fontSize: '0.75rem',
-                          color: '#94a3b8',
-                          lineHeight: 1.35,
-                          flex: '1 1 200px',
+                          border: '1px solid rgba(251, 191, 36, 0.32)',
+                          borderRadius: '999px',
+                          padding: '4px 10px',
+                          fontSize: '0.7rem',
+                          fontWeight: 600,
+                          cursor: 'pointer',
+                          background: 'rgba(251, 191, 36, 0.12)',
+                          color: '#fde68a',
+                          whiteSpace: 'nowrap',
                         }}
                       >
-                        🎬 Tự động viết kịch bản 3D Pixar (6 cảnh) &amp; dựng phim hoàn chỉnh
-                      </span>
+                        📜 Xưởng kịch bản
+                      </button>
                       <button
                         type="button"
                         onClick={handleQuickDramaStart}
+                        aria-label="Tạo video Mẹ chồng nàng dâu"
+                        title="Tạo video Mẹ chồng nàng dâu"
                         style={{
-                          padding: '6px 15px',
-                          borderRadius: '999px',
-                          border: '1px solid rgba(56, 189, 248, 0.45)',
-                          background: 'linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%)',
-                          color: '#fff',
-                          fontSize: '0.78rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          gap: '6px',
-                          whiteSpace: 'nowrap',
+                          width: '32px',
+                          height: '32px',
+                          borderRadius: '50%',
+                          border: 'none',
+                          background: '#3b82f6',
+                          color: '#fff',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s',
+                          padding: 0,
                           flexShrink: 0,
-                          boxShadow: '0 2px 10px rgba(14, 165, 233, 0.24)',
                         }}
                       >
-                        <Video size={14} />
-                        <span>Tạo Video</span>
+                        <ArrowRight size={16} />
                       </button>
                     </div>
                   </div>
@@ -11280,133 +11236,92 @@ function App() {
                       </div>
                     )}
 
-                    {/* Hàng 1: Chọn 1 hoặc nhiều ảnh đồ ăn + Ghi chú chọn ảnh rõ nét */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '5px',
-                        padding: '6px 8px',
-                        borderRadius: '12px',
-                        background: 'rgba(255, 255, 255, 0.03)',
-                        border: '1px dashed rgba(251, 146, 60, 0.35)',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
-                        {foodReviewPreviewUrls.map((url, idx) => (
-                          <div
-                            key={`food-img-${idx}`}
+                    {/* Hàng 1: Chọn ảnh đồ ăn + Nhập tên món ăn (tối giản 1 dòng giống aquaai.vn) */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+                      {foodReviewPreviewUrls.map((url, idx) => (
+                        <div
+                          key={`food-img-${idx}`}
+                          style={{ position: 'relative', width: '36px', height: '36px', borderRadius: '8px', flexShrink: 0 }}
+                        >
+                          <img
+                            src={url}
+                            alt={`Ảnh món ăn ${idx + 1}`}
                             style={{
-                              position: 'relative',
-                              width: '44px',
-                              height: '44px',
-                              borderRadius: '9px',
-                              flexShrink: 0,
+                              width: '100%',
+                              height: '100%',
+                              objectFit: 'cover',
+                              borderRadius: '8px',
+                              border: '1px solid rgba(251, 146, 60, 0.45)',
                             }}
-                          >
-                            <img
-                              src={url}
-                              alt={`Ảnh món ăn ${idx + 1}`}
-                              style={{
-                                width: '100%',
-                                height: '100%',
-                                objectFit: 'cover',
-                                borderRadius: '8px',
-                                border: '1px solid rgba(251, 146, 60, 0.45)',
-                              }}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveFoodReviewImage(idx)}
-                              style={{
-                                position: 'absolute',
-                                top: '-4px',
-                                right: '-4px',
-                                width: '15px',
-                                height: '15px',
-                                borderRadius: '999px',
-                                background: '#ef4444',
-                                color: '#fff',
-                                border: '1px solid rgba(0,0,0,0.3)',
-                                fontSize: '10px',
-                                fontWeight: 800,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                cursor: 'pointer',
-                                padding: 0,
-                                lineHeight: 1,
-                              }}
-                              title="Xóa ảnh này"
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ))}
-
-                        {foodReviewFiles.length < 5 && (
+                          />
                           <button
                             type="button"
-                            onClick={() => foodReviewFileInputRef.current?.click()}
+                            onClick={() => handleRemoveFoodReviewImage(idx)}
                             style={{
-                              display: 'inline-flex',
+                              position: 'absolute',
+                              top: '-4px',
+                              right: '-4px',
+                              width: '14px',
+                              height: '14px',
+                              borderRadius: '999px',
+                              background: '#ef4444',
+                              color: '#fff',
+                              border: '1px solid rgba(0,0,0,0.3)',
+                              fontSize: '9px',
+                              fontWeight: 800,
+                              display: 'flex',
                               alignItems: 'center',
-                              gap: '6px',
-                              padding: '7px 11px',
-                              borderRadius: '10px',
-                              border: '1px solid rgba(251, 146, 60, 0.4)',
-                              background: 'rgba(251, 146, 60, 0.12)',
-                              color: '#fdba74',
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
+                              justifyContent: 'center',
                               cursor: 'pointer',
-                              whiteSpace: 'nowrap',
+                              padding: 0,
+                              lineHeight: 1,
                             }}
+                            title="Xóa ảnh này"
                           >
-                            <Plus size={14} />
-                            <span>
-                              {foodReviewFiles.length === 0
-                                ? 'Chọn ảnh đồ ăn (1 hoặc nhiều ảnh)'
-                                : `Thêm ảnh (${foodReviewFiles.length}/5)`}
-                            </span>
+                            ×
                           </button>
-                        )}
+                        </div>
+                      ))}
 
-                        <span
+                      {foodReviewFiles.length < 5 && (
+                        <button
+                          type="button"
+                          onClick={() => foodReviewFileInputRef.current?.click()}
                           style={{
-                            fontSize: '0.69rem',
-                            color: '#fde68a',
-                            lineHeight: 1.35,
-                            flex: 1,
-                            minWidth: '180px',
+                            height: '36px',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '5px',
+                            padding: '0 10px',
+                            borderRadius: '10px',
+                            border: '1px dashed rgba(251, 146, 60, 0.45)',
+                            background: 'rgba(251, 146, 60, 0.08)',
+                            color: '#fdba74',
+                            fontSize: '0.74rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
                           }}
                         >
-                          📸 Lưu ý: Nên chọn ảnh chụp rõ nét, thấy rõ món ăn để AI lên video đẹp nhất.
-                        </span>
-                      </div>
-                    </div>
+                          <Plus size={13} />
+                          <span>{foodReviewFiles.length === 0 ? 'Ảnh món ăn' : `+${foodReviewFiles.length}/5`}</span>
+                        </button>
+                      )}
 
-                    {/* Hàng 2: Tên sản phẩm / món ăn + Chọn giọng đọc (mặc định Giọng Adam) */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '6px',
-                        flexWrap: 'wrap',
-                      }}
-                    >
                       <input
                         type="text"
                         value={foodReviewProductName}
                         onChange={(e) => setFoodReviewProductName(e.target.value)}
-                        placeholder="Nhập tên món ăn / sản phẩm (VD: Chân gà sả tắc)..."
+                        placeholder="Tên món ăn (VD: Chân gà sả tắc)..."
                         style={{
-                          flex: '1 1 200px',
-                          minWidth: '160px',
-                          padding: '8px 11px',
-                          borderRadius: '11px',
-                          border: '1px solid rgba(255, 255, 255, 0.12)',
-                          background: 'rgba(0, 0, 0, 0.28)',
+                          flex: '1 1 150px',
+                          minWidth: '130px',
+                          height: '36px',
+                          padding: '0 10px',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(255, 255, 255, 0.1)',
+                          background: 'rgba(255, 255, 255, 0.04)',
                           color: '#f8fafc',
                           fontSize: '0.8rem',
                           outline: 'none',
@@ -11418,34 +11333,44 @@ function App() {
                           }
                         }}
                       />
+                    </div>
 
+                    {/* Hàng Bottom: Giọng đọc gọn + Nút gửi mũi tên tròn 32x32 */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: '6px',
+                        borderTop: '1px solid rgba(255,255,255,0.05)',
+                        paddingTop: '6px',
+                      }}
+                    >
                       <div
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',
-                          gap: '5px',
-                          padding: '4px 6px 4px 9px',
-                          borderRadius: '11px',
-                          border: '1px solid rgba(56, 189, 248, 0.3)',
-                          background: 'rgba(15, 23, 42, 0.75)',
+                          gap: '4px',
+                          height: '28px',
+                          padding: '0 4px 0 8px',
+                          borderRadius: '9px',
+                          border: '1px solid rgba(255, 255, 255, 0.1)',
+                          background: 'rgba(255, 255, 255, 0.04)',
                           flexShrink: 0,
                         }}
                       >
-                        <span style={{ fontSize: '0.71rem', color: '#94a3b8', fontWeight: 600, whiteSpace: 'nowrap' }}>
-                          🎙 Giọng:
-                        </span>
                         <select
                           value={foodReviewVoiceIndex}
                           onChange={(e) => setFoodReviewVoiceIndex(Number(e.target.value))}
                           style={{
                             background: 'transparent',
                             color: '#7dd3fc',
-                            fontSize: '0.75rem',
-                            fontWeight: 700,
+                            fontSize: '0.72rem',
+                            fontWeight: 600,
                             border: 'none',
                             outline: 'none',
                             cursor: 'pointer',
-                            maxWidth: '135px',
+                            maxWidth: '120px',
                           }}
                         >
                           {foodReviewVoices.map((v) => (
@@ -11459,11 +11384,11 @@ function App() {
                           onClick={handlePreviewFoodVoice}
                           title="Nghe thử giọng đọc"
                           style={{
-                            width: '24px',
-                            height: '24px',
+                            width: '20px',
+                            height: '20px',
                             borderRadius: '999px',
-                            border: '1px solid rgba(56, 189, 248, 0.35)',
-                            background: foodReviewPlayingSample ? 'rgba(56, 189, 248, 0.3)' : 'rgba(255, 255, 255, 0.06)',
+                            border: 'none',
+                            background: foodReviewPlayingSample ? 'rgba(56, 189, 248, 0.28)' : 'transparent',
                             color: '#7dd3fc',
                             display: 'inline-flex',
                             alignItems: 'center',
@@ -11479,26 +11404,25 @@ function App() {
                       <button
                         type="button"
                         onClick={handleFoodReviewStart}
+                        aria-label="Tạo video Review đồ ăn"
+                        title="Tạo video Review đồ ăn"
                         style={{
-                          padding: '6px 15px',
-                          borderRadius: '999px',
-                          border: '1px solid rgba(56, 189, 248, 0.45)',
-                          background: 'linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%)',
-                          color: '#fff',
-                          fontSize: '0.78rem',
-                          fontWeight: 600,
-                          cursor: 'pointer',
                           display: 'inline-flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          gap: '6px',
-                          whiteSpace: 'nowrap',
+                          width: '32px',
+                          height: '32px',
+                          borderRadius: '50%',
+                          border: 'none',
+                          background: (foodReviewFiles.length > 0 && foodReviewProductName.trim()) ? '#3b82f6' : 'rgba(59, 130, 246, 0.35)',
+                          color: (foodReviewFiles.length > 0 && foodReviewProductName.trim()) ? '#fff' : '#dbeafe',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s',
+                          padding: 0,
                           flexShrink: 0,
-                          boxShadow: '0 2px 10px rgba(14, 165, 233, 0.24)',
                         }}
                       >
-                        <Video size={14} />
-                        <span>Tạo Video</span>
+                        <ArrowRight size={16} />
                       </button>
                     </div>
                   </div>
@@ -11849,237 +11773,194 @@ function App() {
                       </div>
                     )}
 
-                    {/* Hàng 1: Ảnh Người Mẫu Mặc Định (Chỉ cần up 1 lần đầu, các lần sau tự động nhớ) */}
+                    {/* Hàng 1: Lưới 2 ô tối giản (Ảnh người mẫu | Ảnh trang phục) giống aquaai.vn */}
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }}>
+                      {/* Ô 1: Ảnh người mẫu mặc định */}
+                      <div
+                        onClick={() => fashionModelInputRef.current?.click()}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '8px',
+                          padding: '7px 9px',
+                          borderRadius: '11px',
+                          border: activeModelThumb
+                            ? '1px solid rgba(52, 211, 153, 0.4)'
+                            : '1px dashed rgba(244, 114, 182, 0.4)',
+                          background: activeModelThumb
+                            ? 'rgba(16, 185, 129, 0.08)'
+                            : 'rgba(255, 255, 255, 0.03)',
+                          cursor: 'pointer',
+                          minWidth: 0,
+                        }}
+                      >
+                        {activeModelThumb ? (
+                          <>
+                            <img
+                              src={activeModelThumb}
+                              alt="Mẫu mặc định"
+                              style={{ width: '30px', height: '30px', borderRadius: '7px', objectFit: 'cover', flexShrink: 0 }}
+                            />
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#6ee7b7', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                {fashionModelSaving ? 'Đang lưu...' : 'Mẫu đã lưu'}
+                              </div>
+                              <div style={{ fontSize: '0.64rem', color: '#94a3b8' }}>Chạm để đổi</div>
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div style={{ width: '30px', height: '30px', borderRadius: '7px', background: 'rgba(244, 114, 182, 0.14)', color: '#f472b6', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                              <Plus size={14} />
+                            </div>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#f1f5f9', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                Ảnh người mẫu
+                              </div>
+                              <div style={{ fontSize: '0.64rem', color: '#94a3b8' }}>Lưu 1 lần đầu</div>
+                            </div>
+                          </>
+                        )}
+                      </div>
+
+                      {/* Ô 2: Ảnh trang phục (1-5 ảnh) */}
+                      <div
+                        onClick={() => { if (fashionOutfitFiles.length < 5) fashionOutfitInputRef.current?.click(); }}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '6px',
+                          padding: '7px 9px',
+                          borderRadius: '11px',
+                          border: fashionOutfitPreviewUrls.length > 0
+                            ? '1px solid rgba(244, 114, 182, 0.45)'
+                            : '1px dashed rgba(255, 255, 255, 0.2)',
+                          background: fashionOutfitPreviewUrls.length > 0
+                            ? 'rgba(244, 114, 182, 0.08)'
+                            : 'rgba(255, 255, 255, 0.03)',
+                          cursor: fashionOutfitFiles.length < 5 ? 'pointer' : 'default',
+                          minWidth: 0,
+                          overflow: 'hidden',
+                        }}
+                      >
+                        {fashionOutfitPreviewUrls.length > 0 ? (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: '5px', minWidth: 0, flex: 1, overflowX: 'auto' }}>
+                            {fashionOutfitPreviewUrls.map((url, idx) => (
+                              <div
+                                key={`fashion-outfit-${idx}`}
+                                style={{ position: 'relative', width: '30px', height: '30px', borderRadius: '7px', flexShrink: 0 }}
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <img
+                                  src={url}
+                                  alt={`Trang phục ${idx + 1}`}
+                                  style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '7px' }}
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => handleRemoveFashionOutfitImage(idx)}
+                                  style={{
+                                    position: 'absolute',
+                                    top: '-3px',
+                                    right: '-3px',
+                                    width: '13px',
+                                    height: '13px',
+                                    borderRadius: '999px',
+                                    background: '#ef4444',
+                                    color: '#fff',
+                                    border: 'none',
+                                    fontSize: '9px',
+                                    fontWeight: 800,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    cursor: 'pointer',
+                                    padding: 0,
+                                  }}
+                                  title="Xóa ảnh trang phục này"
+                                >
+                                  ×
+                                </button>
+                              </div>
+                            ))}
+                            {fashionOutfitFiles.length < 5 && (
+                              <span style={{ fontSize: '0.68rem', fontWeight: 700, color: '#f9a8d4', whiteSpace: 'nowrap' }}>
+                                +{fashionOutfitFiles.length}/5
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <>
+                            <div style={{ width: '30px', height: '30px', borderRadius: '7px', background: 'rgba(244, 114, 182, 0.14)', color: '#f472b6', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                              <Shirt size={14} />
+                            </div>
+                            <div style={{ minWidth: 0, flex: 1 }}>
+                              <div style={{ fontSize: '0.72rem', fontWeight: 700, color: '#f1f5f9', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                                Ảnh trang phục
+                              </div>
+                              <div style={{ fontSize: '0.64rem', color: '#94a3b8' }}>Chọn 1–5 ảnh</div>
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Hàng 2: Tên trang phục tuỳ chọn gọn + Nút gửi mũi tên tròn 32x32 */}
                     <div
                       style={{
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'space-between',
                         gap: '8px',
-                        flexWrap: 'wrap',
-                        padding: '6px 9px',
-                        borderRadius: '12px',
-                        background: activeModelThumb
-                          ? 'rgba(16, 185, 129, 0.08)'
-                          : 'rgba(244, 114, 182, 0.08)',
-                        border: activeModelThumb
-                          ? '1px solid rgba(52, 211, 153, 0.32)'
-                          : '1px dashed rgba(244, 114, 182, 0.45)',
                       }}
                     >
-                      {activeModelThumb ? (
-                        <>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0, flex: 1 }}>
-                            <img
-                              src={activeModelThumb}
-                              alt="Mẫu mặc định"
-                              style={{
-                                width: '38px',
-                                height: '38px',
-                                borderRadius: '8px',
-                                objectFit: 'cover',
-                                border: '1px solid rgba(52, 211, 153, 0.5)',
-                                flexShrink: 0,
-                              }}
-                            />
-                            <div style={{ display: 'flex', flexDirection: 'column', minWidth: 0 }}>
-                              <span style={{ fontSize: '0.74rem', fontWeight: 700, color: '#6ee7b7' }}>
-                                {fashionModelSaving ? '⏳ Đang lưu mẫu mặc định...' : '✅ Mẫu mặc định đã lưu'}
-                              </span>
-                              <span style={{ fontSize: '0.67rem', color: '#94a3b8' }}>
-                                Từ nay bạn chỉ cần chọn ảnh trang phục bên dưới, AI sẽ tự thay đồ cho mẫu này.
-                              </span>
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={() => fashionModelInputRef.current?.click()}
-                            style={{
-                              padding: '5px 10px',
-                              borderRadius: '9px',
-                              border: '1px solid rgba(255, 255, 255, 0.16)',
-                              background: 'rgba(255, 255, 255, 0.06)',
-                              color: '#e2e8f0',
-                              fontSize: '0.71rem',
-                              fontWeight: 600,
-                              cursor: 'pointer',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            Đổi mẫu khác
-                          </button>
-                        </>
-                      ) : (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap', width: '100%' }}>
-                          <button
-                            type="button"
-                            onClick={() => fashionModelInputRef.current?.click()}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '6px',
-                              padding: '7px 12px',
-                              borderRadius: '10px',
-                              border: '1px solid rgba(244, 114, 182, 0.45)',
-                              background: 'rgba(244, 114, 182, 0.16)',
-                              color: '#f9a8d4',
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            <Plus size={14} />
-                            <span>Bước 1: Tải lên 1 ảnh Người mẫu (Chỉ cần up 1 lần đầu)</span>
-                          </button>
-                          <span style={{ fontSize: '0.68rem', color: '#fbcfe8', flex: 1, minWidth: '180px' }}>
-                            💡 Chọn 1 ảnh cô gái đứng trước gương hoặc toàn thân rõ nét. Hệ thống sẽ lưu mẫu này cho mọi lần sau!
-                          </span>
-                        </div>
-                      )}
-                    </div>
+                      <input
+                        type="text"
+                        value={fashionOutfitName}
+                        onChange={(e) => setFashionOutfitName(e.target.value)}
+                        placeholder="Tên trang phục (tuỳ chọn, VD: Set váy tiểu thư)..."
+                        style={{
+                          flex: 1,
+                          minWidth: 0,
+                          height: '34px',
+                          padding: '0 10px',
+                          borderRadius: '10px',
+                          border: '1px solid rgba(255, 255, 255, 0.1)',
+                          background: 'rgba(255, 255, 255, 0.04)',
+                          color: '#f8fafc',
+                          fontSize: '0.78rem',
+                          outline: 'none',
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                            e.preventDefault();
+                            handleFashionMirrorStart();
+                          }
+                        }}
+                      />
 
-                    {/* Hàng 2: Chọn ảnh Trang phục (Quần áo / Váy) + Tên bộ trang phục */}
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: '6px',
-                        padding: '6px 8px',
-                        borderRadius: '12px',
-                        background: 'rgba(255, 255, 255, 0.03)',
-                        border: '1px dashed rgba(244, 114, 182, 0.35)',
-                      }}
-                    >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '7px', flexWrap: 'wrap' }}>
-                        {fashionOutfitPreviewUrls.map((url, idx) => (
-                          <div
-                            key={`fashion-outfit-${idx}`}
-                            style={{
-                              position: 'relative',
-                              width: '44px',
-                              height: '44px',
-                              borderRadius: '9px',
-                              flexShrink: 0,
-                            }}
-                          >
-                            <img
-                              src={url}
-                              alt={`Trang phục ${idx + 1}`}
-                              style={{
-                                width: '100%',
-                                height: '100%',
-                                objectFit: 'cover',
-                                borderRadius: '8px',
-                                border: '1px solid rgba(244, 114, 182, 0.45)',
-                              }}
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveFashionOutfitImage(idx)}
-                              style={{
-                                position: 'absolute',
-                                top: '-4px',
-                                right: '-4px',
-                                width: '15px',
-                                height: '15px',
-                                borderRadius: '999px',
-                                background: '#ef4444',
-                                color: '#fff',
-                                border: '1px solid rgba(0,0,0,0.3)',
-                                fontSize: '10px',
-                                fontWeight: 800,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                cursor: 'pointer',
-                                padding: 0,
-                                lineHeight: 1,
-                              }}
-                              title="Xóa ảnh trang phục này"
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ))}
-
-                        {fashionOutfitFiles.length < 5 && (
-                          <button
-                            type="button"
-                            onClick={() => fashionOutfitInputRef.current?.click()}
-                            style={{
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '6px',
-                              padding: '7px 11px',
-                              borderRadius: '10px',
-                              border: '1px solid rgba(244, 114, 182, 0.45)',
-                              background: 'rgba(244, 114, 182, 0.14)',
-                              color: '#f9a8d4',
-                              fontSize: '0.75rem',
-                              fontWeight: 700,
-                              cursor: 'pointer',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            <Shirt size={14} />
-                            <span>
-                              {fashionOutfitFiles.length === 0
-                                ? 'Chọn ảnh Trang phục (Quần áo / Váy)'
-                                : `Thêm ảnh trang phục (${fashionOutfitFiles.length}/5)`}
-                            </span>
-                          </button>
-                        )}
-
-                        <input
-                          type="text"
-                          value={fashionOutfitName}
-                          onChange={(e) => setFashionOutfitName(e.target.value)}
-                          placeholder="Tên trang phục (tuỳ chọn, VD: Set váy tiểu thư)..."
-                          style={{
-                            flex: '1 1 180px',
-                            minWidth: '150px',
-                            padding: '7px 10px',
-                            borderRadius: '10px',
-                            border: '1px solid rgba(255, 255, 255, 0.12)',
-                            background: 'rgba(0, 0, 0, 0.28)',
-                            color: '#f8fafc',
-                            fontSize: '0.76rem',
-                            outline: 'none',
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                              e.preventDefault();
-                              handleFashionMirrorStart();
-                            }
-                          }}
-                        />
-
-                        <button
-                          type="button"
-                          onClick={handleFashionMirrorStart}
-                          style={{
-                            padding: '6px 15px',
-                            borderRadius: '999px',
-                            border: '1px solid rgba(56, 189, 248, 0.45)',
-                            background: 'linear-gradient(135deg, #0ea5e9 0%, #2563eb 100%)',
-                            color: '#fff',
-                            fontSize: '0.78rem',
-                            fontWeight: 600,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            gap: '6px',
-                            whiteSpace: 'nowrap',
-                            flexShrink: 0,
-                            boxShadow: '0 2px 10px rgba(14, 165, 233, 0.24)',
-                          }}
-                        >
-                          <Video size={14} />
-                          <span>Tạo Video</span>
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={handleFashionMirrorStart}
+                        aria-label="Tạo video Thời trang trước gương"
+                        title="Tạo video Thời trang trước gương"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          width: '32px',
+                          height: '32px',
+                          borderRadius: '50%',
+                          border: 'none',
+                          background: (activeModelThumb && fashionOutfitFiles.length > 0) ? '#3b82f6' : 'rgba(59, 130, 246, 0.35)',
+                          color: (activeModelThumb && fashionOutfitFiles.length > 0) ? '#fff' : '#dbeafe',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s',
+                          padding: 0,
+                          flexShrink: 0,
+                        }}
+                      >
+                        <ArrowRight size={16} />
+                      </button>
                     </div>
                   </div>
                 );
