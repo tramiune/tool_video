@@ -6,8 +6,6 @@ const GUIDE_VIDEO_URL =
   'https://pub-88325969c41441838f0c94b9c1128072.r2.dev/assets/aquaai_huong_dan_video_tu_prompt_v2.mp4';
 
 const STORAGE_PREFIX = 'onboarding_long_video_guide_seen_v1_';
-const NEW_ACCOUNT_WINDOW_MS = 24 * 60 * 60 * 1000;
-const CLOCK_SKEW_TOLERANCE_MS = 10 * 60 * 1000;
 
 function hasSeenGuide(userId) {
   const key = `${STORAGE_PREFIX}${userId}`;
@@ -38,30 +36,24 @@ function markGuideSeen(userId) {
   }
 }
 
-export default function OnboardingGuidePopup({ userId, createdAt, blocked = false }) {
+export default function OnboardingGuidePopup({ userId, isHome = true, blocked = false }) {
   const [showPrompt, setShowPrompt] = useState(false);
   const [showVideo, setShowVideo] = useState(false);
   const [videoAspect, setVideoAspect] = useState('portrait');
 
   useEffect(() => {
-    if (!userId || !createdAt || blocked) return;
+    if (!userId || !isHome || blocked) return;
     if (typeof window === 'undefined') return;
     if (hasSeenGuide(userId)) return;
-
-    const createdMs = new Date(createdAt).getTime();
-    if (Number.isNaN(createdMs)) return;
-
-    const ageMs = Date.now() - createdMs;
-    if (ageMs < -CLOCK_SKEW_TOLERANCE_MS || ageMs > NEW_ACCOUNT_WINDOW_MS) return;
 
     const timer = window.setTimeout(() => {
       if (hasSeenGuide(userId)) return;
       markGuideSeen(userId);
       setShowPrompt(true);
-    }, 1200);
+    }, 900);
 
     return () => window.clearTimeout(timer);
-  }, [userId, createdAt, blocked]);
+  }, [userId, isHome, blocked]);
 
   useEffect(() => {
     if (!showPrompt && !showVideo) return;

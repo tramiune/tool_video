@@ -13322,8 +13322,8 @@ function App() {
       {renderFloatingToolsButton()}
       <OnboardingGuidePopup
         userId={user?.uid || user?.id}
-        createdAt={user?.rawUser?.created_at}
-        blocked={Boolean(showPricingModal || activeLightboxMedia)}
+        isHome={Boolean(user && !isAdminView && !isAudioView && !isTryOnView && !isAutoToolView && !isDramaView)}
+        blocked={Boolean(showPricingModal || selectedTierForPay || activeLightboxMedia || limitError)}
       />
     </div>
   );
