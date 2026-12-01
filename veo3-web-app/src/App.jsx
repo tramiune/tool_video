@@ -1436,8 +1436,10 @@ function App() {
   }, []);
 
   const isSubExpired = !currentUserIsAdmin && userTier !== 'free' && userExpiryDate && userExpiryDate < Date.now();
+  const hasUltra5xAccess = currentUserIsAdmin || (!isSubExpired && userTier === 'ultra_999k');
   const hasFullToolAccess =
     currentUserIsAdmin ||
+    hasUltra5xAccess ||
     (!isSubExpired &&
       (currentUserHasDramaAccess ||
         userTier === 'master_499k' ||
@@ -1447,12 +1449,12 @@ function App() {
     currentUserIsAdmin ||
     hasFullToolAccess ||
     (!isSubExpired &&
-      ['premium_169k', 'premium_199k', 'pro_299k', 'vip_399k', 'master_499k', 'drama_500k', 'pro_499k', 'master_899k'].includes(userTier));
+      ['premium_169k', 'premium_199k', 'pro_299k', 'vip_399k', 'master_499k', 'drama_500k', 'pro_499k', 'master_899k', 'ultra_999k'].includes(userTier));
   const hasPro299kAccess =
     currentUserIsAdmin ||
     hasFullToolAccess ||
     (!isSubExpired &&
-      ['pro_299k', 'vip_399k', 'master_499k', 'drama_500k', 'pro_499k', 'master_899k'].includes(userTier));
+      ['pro_299k', 'vip_399k', 'master_499k', 'drama_500k', 'pro_499k', 'master_899k', 'ultra_999k'].includes(userTier));
   const maxAllowedVideoDuration = hasPro299kAccess ? 48 : hasPrompt199kAccess ? 16 : 8;
   const hasAnyMonthlyAccess =
     currentUserIsAdmin ||
@@ -2583,7 +2585,8 @@ function App() {
       premium_199k: 199000,
       pro_299k: 299000,
       vip_399k: 399000,
-      master_499k: 499000
+      master_499k: 499000,
+      ultra_999k: 999000
     };
 
     const currentPrice = prices[userTier] || 0;
@@ -2609,7 +2612,8 @@ function App() {
   };
 
   const audioTierLabel = (tier) => {
-    return (tier === 'master_499k' || tier === 'vip_399k') ? 'VIP (499k)' :
+    return tier === 'ultra_999k' ? 'Ultra 5x (999k)' :
+           (tier === 'master_499k' || tier === 'vip_399k') ? 'VIP (499k)' :
            tier === 'pro_299k' ? 'Pro (299k)' :
            tier === 'premium_169k' ? 'Premium' :
            tier === 'basic_69k' ? 'Basic' :
@@ -3260,6 +3264,7 @@ function App() {
                               <option value="premium_169k">Premium (199k - Có logo)</option>
                               <option value="pro_299k">Pro Xóa Logo (299k - Không logo)</option>
                               <option value="master_499k">Gói VIP Full Quyền (499k - Không logo)</option>
+                              <option value="ultra_999k">⚡ Gói Ultra 5x (999k - Nhanh gấp 5 lần)</option>
                             </select>
                           </td>
                           <td data-label="Hạn dùng" style={{ padding: '10px 8px' }}>
@@ -3388,6 +3393,8 @@ function App() {
                   <option value="199000">199,000đ (Gói Premium)</option>
                   <option value="299000">299,000đ (Gói Pro Xóa Logo)</option>
                   <option value="499000">499,000đ (Gói VIP Full Quyền)</option>
+                  <option value="999000">999,000đ (Gói Ultra 5x - Nhanh gấp 5 lần)</option>
+                  <option value="500000">500,000đ (Bù VIP 499k &rarr; Ultra 5x 999k)</option>
                   <option value="300000">300,000đ (Bù Premium &rarr; VIP 499k)</option>
                   <option value="200000">200,000đ (Bù Pro 299k &rarr; VIP 499k)</option>
                 </select>
@@ -6068,7 +6075,8 @@ function App() {
       
       premium_169k: { videos: Infinity, images: Infinity },
       pro_299k: { videos: Infinity, images: Infinity },
-      master_499k: { videos: Infinity, images: Infinity }
+      master_499k: { videos: Infinity, images: Infinity },
+      ultra_999k: { videos: Infinity, images: Infinity }
     };
     const isExpired = userTier !== 'free' && userExpiryDate && userExpiryDate < Date.now();
     const activeUserTier = isExpired ? 'free' : userTier;
@@ -6199,7 +6207,7 @@ function App() {
       if (data.jobs) setAudioJobs(data.jobs);
       if (data.used !== undefined) {
         const tierKey = data.tier || userTier || 'free';
-        const isUnlimTier = ['premium_169k', 'premium_199k', 'pro_299k', 'vip_399k', 'master_499k', 'drama_500k', 'master_899k'].includes(tierKey);
+        const isUnlimTier = ['premium_169k', 'premium_199k', 'pro_299k', 'vip_399k', 'master_499k', 'drama_500k', 'master_899k', 'ultra_999k'].includes(tierKey);
         const resolvedLimit = (data.limit === null && isUnlimTier) ? 999999 : (data.limit ?? (isUnlimTier ? 999999 : prevLimitFallback(tierKey)));
         setAudioUsage(prev => ({ ...prev, used: data.used, limit: resolvedLimit ?? prev.limit, tier: tierKey }));
       }
@@ -6209,7 +6217,7 @@ function App() {
   };
 
   const prevLimitFallback = (tierKey) => {
-    if (['premium_169k', 'premium_199k', 'pro_299k', 'vip_399k', 'master_499k', 'drama_500k', 'master_899k'].includes(tierKey)) return 999999;
+    if (['premium_169k', 'premium_199k', 'pro_299k', 'vip_399k', 'master_499k', 'drama_500k', 'master_899k', 'ultra_999k'].includes(tierKey)) return 999999;
     if (['hocvien', 'basic_69k', 'standard_99k'].includes(tierKey)) return 5;
     return 0;
   };
@@ -6272,7 +6280,7 @@ function App() {
 
   const renderAudioView = () => {
     const effectiveTier = audioUsage.tier && audioUsage.tier !== 'free' ? audioUsage.tier : userTier;
-    const isUnlimitedAudio = currentUserIsAdmin || ['premium_169k', 'premium_199k', 'pro_299k', 'vip_399k', 'master_499k', 'drama_500k', 'master_899k'].includes(effectiveTier) || (audioUsage.limit ?? 0) >= 9999;
+    const isUnlimitedAudio = currentUserIsAdmin || ['premium_169k', 'premium_199k', 'pro_299k', 'vip_399k', 'master_499k', 'drama_500k', 'master_899k', 'ultra_999k'].includes(effectiveTier) || (audioUsage.limit ?? 0) >= 9999;
     const remaining = isUnlimitedAudio ? 999999 : Math.max(0, (audioUsage.limit ?? prevLimitFallback(effectiveTier)) - (audioUsage.used ?? 0));
 
     return (
@@ -7906,8 +7914,9 @@ function App() {
       (t.status === 'pending' || t.status === 'processing' || t.status === 'queued' || t.status === 'generating' || t.status === 'rendering')
     ).length;
 
-    if (userActiveTasks >= 3) {
-      alert("Bạn chỉ được xếp hàng tối đa 3 task cùng lúc. Vui lòng đợi các task cũ chạy xong nhé!");
+    const maxConcurrentTasks = hasUltra5xAccess ? 5 : 3;
+    if (userActiveTasks >= maxConcurrentTasks) {
+      alert(`Bạn chỉ được chạy/xếp hàng tối đa ${maxConcurrentTasks} task cùng lúc. Vui lòng đợi các task cũ chạy xong nhé!`);
       return;
     }
 
@@ -7923,7 +7932,8 @@ function App() {
       vip_399k: { videos: Infinity, images: Infinity },
       master_499k: { videos: Infinity, images: Infinity },
       drama_500k: { videos: Infinity, images: Infinity },
-      master_899k: { videos: Infinity, images: Infinity }
+      master_899k: { videos: Infinity, images: Infinity },
+      ultra_999k: { videos: Infinity, images: Infinity }
     };
 
     const isExpired = !currentUserIsAdmin && userTier !== 'free' && userExpiryDate && userExpiryDate < Date.now();
@@ -7935,7 +7945,7 @@ function App() {
       return;
     }
 
-    const activeUserTier = currentUserIsAdmin ? 'master_499k' : (isExpired ? 'free' : userTier);
+    const activeUserTier = currentUserIsAdmin ? 'ultra_999k' : (isExpired ? 'free' : userTier);
     const currentLimits = limits[activeUserTier] || limits.free;
     const usage = getTodayUsage();
 
@@ -8323,6 +8333,9 @@ function App() {
             }}
             title="Bấm để nâng cấp / thay đổi gói"
           >
+            {userTier === 'ultra_999k' && (
+              <span style={{ fontSize: '0.68rem', padding: '4px 8px', background: 'linear-gradient(135deg, #f97316 0%, #ef4444 100%)', color: '#fff', borderRadius: '6px', fontWeight: 'bold', boxShadow: '0 0 12px rgba(249, 115, 22, 0.45)' }}>⚡ Ultra 5x</span>
+            )}
             {userTier === 'master_499k' && (
               <span style={{ fontSize: '0.68rem', padding: '4px 8px', background: 'linear-gradient(135deg, #ec4899 0%, #8b5cf6 100%)', color: '#fff', borderRadius: '6px', fontWeight: 'bold', boxShadow: '0 0 10px rgba(236, 72, 153, 0.35)' }}>VIP Full Quyền</span>
             )}
@@ -8330,8 +8343,8 @@ function App() {
               <span style={{ fontSize: '0.68rem', padding: '4px 8px', background: 'linear-gradient(135deg, #fbbf24 0%, #f59e0b 100%)', color: '#16161a', borderRadius: '6px', fontWeight: 'bold', boxShadow: '0 0 10px rgba(251, 191, 36, 0.3)' }}>Premium</span>
             )}
             
-            {/* Highly visible pop-out upgrade button if not VIP Full Quyền */}
-            {userTier !== 'master_499k' && (
+            {/* Highly visible pop-out upgrade button if not Ultra 5x */}
+            {userTier !== 'ultra_999k' && (
               <button 
                 type="button"
                 style={{
@@ -8459,9 +8472,9 @@ function App() {
                     <span style={{ color: 'var(--text-secondary)' }}>Gói cước:</span>
                     <span style={{
                       fontWeight: '700',
-                      color: userTier === 'master_499k' ? '#ef4444' : userTier === 'pro_299k' ? '#a855f7' : userTier === 'premium_169k' ? '#fbbf24' : userTier === 'basic_69k' ? '#3b82f6' : userTier === 'hocvien' ? '#10b981' : 'var(--text-secondary)'
+                      color: userTier === 'ultra_999k' ? '#f97316' : userTier === 'master_499k' ? '#ef4444' : userTier === 'pro_299k' ? '#a855f7' : userTier === 'premium_169k' ? '#fbbf24' : userTier === 'basic_69k' ? '#3b82f6' : userTier === 'hocvien' ? '#10b981' : 'var(--text-secondary)'
                     }}>
-                      {userTier === 'master_499k' ? '🔥 Đặc Quyền' : userTier === 'pro_299k' ? '💎 VIP (Pro)' : userTier === 'premium_169k' ? '👑 Premium' : userTier === 'basic_69k' ? '⚡ Basic' : userTier === 'hocvien' ? '🎓 Học viên' : 'Chưa nâng cấp'}
+                      {userTier === 'ultra_999k' ? '⚡ Ultra 5x' : userTier === 'master_499k' ? '🔥 Đặc Quyền' : userTier === 'pro_299k' ? '💎 VIP (Pro)' : userTier === 'premium_169k' ? '👑 Premium' : userTier === 'basic_69k' ? '⚡ Basic' : userTier === 'hocvien' ? '🎓 Học viên' : 'Chưa nâng cấp'}
                     </span>
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -12621,7 +12634,7 @@ function App() {
             <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-secondary)', lineHeight: '1.5' }}>
               {limitError.isAllTime
                 ? <>Tính năng tạo {limitError.type === 'video' ? 'video' : 'ảnh'} không hỗ trợ tài khoản <strong>Free</strong>. Vui lòng nâng cấp gói để trải nghiệm tính năng này nhé! 🎬</>
-                : <>Bạn đã dùng hết {limitError.current}/{limitError.limit} lượt tạo {limitError.type === 'video' ? 'Video' : 'Ảnh'} hôm nay của gói <strong>{userTier === 'free' ? 'Free' : userTier === 'hocvien' ? 'Học viên' : userTier === 'basic_69k' ? 'Cơ Bản' : userTier === 'premium_169k' ? 'Premium' : userTier === 'pro_299k' ? 'VIP (Pro)' : userTier === 'master_499k' ? 'VIP (Full Quyền)' : userTier}</strong>.</>
+                : <>Bạn đã dùng hết {limitError.current}/{limitError.limit} lượt tạo {limitError.type === 'video' ? 'Video' : 'Ảnh'} hôm nay của gói <strong>{userTier === 'free' ? 'Free' : userTier === 'hocvien' ? 'Học viên' : userTier === 'basic_69k' ? 'Cơ Bản' : userTier === 'premium_169k' ? 'Premium' : userTier === 'pro_299k' ? 'VIP (Pro)' : userTier === 'master_499k' ? 'VIP (Full Quyền)' : userTier === 'ultra_999k' ? 'Ultra 5x' : userTier}</strong>.</>
               }
             </p>
             <div style={{ display: 'flex', gap: '10px', marginTop: '8px' }}>
@@ -12667,7 +12680,7 @@ function App() {
             border: (pricingModalFromExpiry || pricingModalBanner) ? '1px solid rgba(239,68,68,0.4)' : '1px solid rgba(255, 255, 255, 0.08)',
             borderRadius: '20px',
             width: '100%',
-            maxWidth: '1040px',
+            maxWidth: '1220px',
             maxHeight: 'calc(100vh - 40px)',
             margin: 'auto',
             display: 'flex',
@@ -12705,7 +12718,7 @@ function App() {
                 <span style={{ fontSize: '1.2rem' }}>⚠️</span>
                 <div>
                   <div style={{ color: '#ef4444', fontWeight: 'bold', fontSize: '0.9rem' }}>
-                    Gói {userTier === 'basic_69k' ? 'Cơ Bản' : userTier === 'premium_169k' ? 'Premium' : userTier === 'pro_299k' ? 'Pro' : (userTier === 'master_499k' || userTier === 'vip_399k') ? 'VIP' : userTier} của bạn đã hết hạn
+                    Gói {userTier === 'basic_69k' ? 'Cơ Bản' : userTier === 'premium_169k' ? 'Premium' : userTier === 'pro_299k' ? 'Pro' : (userTier === 'master_499k' || userTier === 'vip_399k') ? 'VIP' : userTier === 'ultra_999k' ? 'Ultra 5x' : userTier} của bạn đã hết hạn
                   </div>
                   <div style={{ color: 'var(--text-secondary)', fontSize: '0.78rem', marginTop: '2px' }}>
                     Gia hạn hoặc nâng cấp để tiếp tục tạo nội dung
@@ -12717,7 +12730,7 @@ function App() {
             <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 'bold', color: '#fff' }}>Bảng Giá Dịch Vụ meo3</h3>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Nâng cấp ngay để mở khóa toàn bộ sức mạnh sáng tạo</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Nâng cấp gói Pro xóa logo, VIP mở full công cụ hoặc Ultra 5x chạy 5 luồng nhanh gấp 5 lần</span>
               </div>
               {/* Chỉ hiện nút X khi KHÔNG phải từ expiry */}
               {!pricingModalFromExpiry && (
@@ -12732,7 +12745,7 @@ function App() {
             </div>
 
             {/* Pricing Grid */}
-            <div style={{ padding: '24px', overflowY: 'auto', flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '16px', alignContent: 'start' }}>
+            <div style={{ padding: '24px', overflowY: 'auto', flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px', alignContent: 'start' }}>
               
               {/* Basic Plan (69k) */}
               <div style={{
@@ -12775,7 +12788,7 @@ function App() {
                   }}
                 >
                   {userTier === 'basic_69k' ? 'Gói hiện tại' : 
-                   (userTier === 'premium_169k' || userTier === 'pro_299k' || userTier === 'master_499k' || userTier === 'vip_399k') ? 'Gói thấp hơn' : `Nâng cấp ${getUpgradeCost('basic_69k') / 1000}k`}
+                   (userTier === 'premium_169k' || userTier === 'pro_299k' || userTier === 'master_499k' || userTier === 'vip_399k' || userTier === 'ultra_999k') ? 'Gói thấp hơn' : `Nâng cấp ${getUpgradeCost('basic_69k') / 1000}k`}
                 </button>
               </div>
 
@@ -12822,7 +12835,7 @@ function App() {
                   }}
                 >
                   {userTier === 'premium_169k' ? 'Gói hiện tại' : 
-                   (userTier === 'pro_299k' || userTier === 'master_499k' || userTier === 'vip_399k') ? 'Gói thấp hơn' : `Nâng cấp +${getUpgradeCost('premium_169k') / 1000}k`}
+                   (userTier === 'pro_299k' || userTier === 'master_499k' || userTier === 'vip_399k' || userTier === 'ultra_999k') ? 'Gói thấp hơn' : `Nâng cấp +${getUpgradeCost('premium_169k') / 1000}k`}
                 </button>
               </div>
 
@@ -12874,7 +12887,7 @@ function App() {
                   }}
                 >
                   {userTier === 'pro_299k' ? 'Gói hiện tại' :
-                   (userTier === 'master_499k' || userTier === 'vip_399k') ? 'Gói thấp hơn' : `Nâng cấp +${getUpgradeCost('pro_299k') / 1000}k`}
+                   (userTier === 'master_499k' || userTier === 'vip_399k' || userTier === 'ultra_999k') ? 'Gói thấp hơn' : `Nâng cấp +${getUpgradeCost('pro_299k') / 1000}k`}
                 </button>
               </div>
 
@@ -12923,7 +12936,57 @@ function App() {
                     boxShadow: '0 4px 16px rgba(236, 72, 153, 0.35)'
                   }}
                 >
-                  {(userTier === 'master_499k' || userTier === 'vip_399k') ? 'Gói hiện tại' : `Nâng cấp +${getUpgradeCost('master_499k') / 1000}k`}
+                  {(userTier === 'master_499k' || userTier === 'vip_399k') ? 'Gói hiện tại' :
+                   userTier === 'ultra_999k' ? 'Gói thấp hơn' : `Nâng cấp +${getUpgradeCost('master_499k') / 1000}k`}
+                </button>
+              </div>
+
+              {/* Ultra 5x Plan (999k - Nhanh gấp 5 lần) */}
+              <div style={{
+                background: 'linear-gradient(180deg, rgba(249,115,22,0.14) 0%, rgba(239,68,68,0.06) 100%)',
+                border: userTier === 'ultra_999k' ? '2px solid #f97316' : '1.5px solid rgba(249,115,22,0.55)',
+                borderRadius: '16px',
+                padding: '22px 18px',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '14px',
+                position: 'relative',
+                boxShadow: '0 10px 36px rgba(249, 115, 22, 0.28)'
+              }}>
+                {userTier === 'ultra_999k' ? (
+                  <span style={{ position: 'absolute', top: '12px', right: '12px', fontSize: '0.6rem', padding: '2px 6px', background: '#f97316', color: '#fff', borderRadius: '4px', fontWeight: 'bold' }}>Đang dùng</span>
+                ) : (
+                  <span style={{ position: 'absolute', top: '12px', right: '12px', fontSize: '0.58rem', padding: '2px 7px', background: 'linear-gradient(135deg, #f97316 0%, #ef4444 100%)', color: '#fff', borderRadius: '4px', fontWeight: 'bold' }}>⚡ NHANH GẤP 5 LẦN</span>
+                )}
+                <div style={{ fontSize: '1rem', fontWeight: 'bold', color: '#fff' }}>Gói Ultra 5x</div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: '4px' }}>
+                  <span style={{ fontSize: '1.55rem', fontWeight: '800', color: '#fb923c' }}>999k</span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>/ tháng</span>
+                </div>
+                <div style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }} />
+                <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '0.78rem', color: 'var(--text-secondary)', flex: 1 }}>
+                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fdba74', fontWeight: '800' }}>⚡ Tốc độ nhanh gấp 5 lần (mở 5 luồng song song)</li>
+                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fbbf24', fontWeight: '700' }}>🚀 Ưu tiên hàng đợi & gen song song Mẹ chồng nàng dâu + Thời trang</li>
+                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#34d399', fontWeight: '800' }}>✨ Không dính logo (Xóa Watermark 100%)</li>
+                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fff', fontWeight: '700' }}>✓ Mở full 100% công cụ & không giới hạn Video (dài đến 48s), Ảnh, Giọng nói</li>
+                </ul>
+                <button
+                  onClick={() => handleSelectTierForPay('ultra_999k')}
+                  disabled={false}
+                  style={{
+                    width: '100%',
+                    padding: '10px',
+                    background: 'linear-gradient(135deg, #f97316 0%, #ef4444 50%, #f59e0b 100%)',
+                    border: 'none',
+                    borderRadius: '8px',
+                    color: '#fff',
+                    fontSize: '0.82rem',
+                    fontWeight: 'bold',
+                    cursor: 'pointer',
+                    boxShadow: '0 4px 18px rgba(249, 115, 22, 0.42)'
+                  }}
+                >
+                  {userTier === 'ultra_999k' ? 'Gói hiện tại' : `Nâng cấp +${getUpgradeCost('ultra_999k') / 1000}k`}
                 </button>
               </div>
 </div>

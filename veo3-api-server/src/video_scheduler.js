@@ -12,13 +12,16 @@ const VIDEO_LIMITS_BY_TIER = Object.freeze({
   free: 1,
   hocvien: 1,
   basic_69k: 1,
-
+  standard_99k: 1,
   premium_169k: 1,
   premium_199k: 1,
   pro_299k: 1,
+  vip_399k: 1,
   master_499k: 1,
   drama_500k: 1,
-  master_899k: 1
+  master_899k: 1,
+  ultra_999k: 5,
+  admin: 5
 });
 
 class UserVideoLimitProvider {
@@ -34,18 +37,20 @@ class UserVideoLimitProvider {
 
   async getLimit(userId) {
     if (!userId || userId === 'anonymous') return VIDEO_LIMITS_BY_TIER.free;
+    if (String(userId).startsWith('__ultra5x_')) return VIDEO_LIMITS_BY_TIER.ultra_999k;
+    const cacheKey = String(userId).trim().replace(/^aqua_(?:food_|fashion_)?/, '') || String(userId);
 
     const now = this.now();
-    const cached = this.cache.get(userId);
+    const cached = this.cache.get(cacheKey);
     if (cached && cached.expiresAt > now) return cached.limit;
-    if (this.pendingReads.has(userId)) return this.pendingReads.get(userId);
+    if (this.pendingReads.has(cacheKey)) return this.pendingReads.get(cacheKey);
 
-    const version = this.versions.get(userId) || 0;
-    const pending = this.loadLimit(userId, now, version);
+    const version = this.versions.get(cacheKey) || 0;
+    const pending = this.loadLimit(cacheKey, now, version);
     pending.finally(() => {
-      if (this.pendingReads.get(userId) === pending) this.pendingReads.delete(userId);
+      if (this.pendingReads.get(cacheKey) === pending) this.pendingReads.delete(cacheKey);
     });
-    this.pendingReads.set(userId, pending);
+    this.pendingReads.set(cacheKey, pending);
     return pending;
   }
 
@@ -56,26 +61,43 @@ class UserVideoLimitProvider {
       if (supa) {
         try {
           const sub = await supa.getSupabaseUserSubscription(userId);
-          if (sub && (sub.isAdmin || (sub.tier && sub.tier !== 'free'))) {
+          if (sub && (sub.isAdmin || sub.hasUltra5xAccess || (sub.tier && sub.tier !== 'free'))) {
             data = {
-              tier: sub.tier,
+              tier: sub.hasUltra5xAccess ? 'ultra_999k' : sub.tier,
               isAdmin: sub.isAdmin,
+              hasUltra5xAccess: Boolean(sub.hasUltra5xAccess),
               expiryDate: Date.now() + 24 * 60 * 60 * 1000
             };
           }
         } catch (_) {}
       }
+      if (!data && this.db) {
+        try {
+          const cleanUid = String(userId || '').trim().replace(/^aqua_(?:food_|fashion_)?/, '');
+          if (cleanUid) {
+            const doc = await this.db.collection('users').doc(cleanUid).get();
+            if (doc.exists) data = doc.data() || {};
+          }
+        } catch (_) {}
+      }
       if (!data) data = {};
 
-      // Admin users - limit to 1 stream per request
+      // Admin users & Ultra 5x users -> 5 concurrent streams
       if (data.isAdmin === true) {
         const expiresAt = Date.now() + this.ttlMs;
-        this.cache.set(userId, { tier: 'admin', limit: 1, expiresAt });
-        return 1;
+        this.cache.set(userId, { tier: 'admin', limit: VIDEO_LIMITS_BY_TIER.admin, expiresAt });
+        return VIDEO_LIMITS_BY_TIER.admin;
       }
       const expiryDate = typeof data.expiryDate?.toMillis === 'function'
         ? data.expiryDate.toMillis()
         : Number(data.expiryDate || 0);
+      const isActiveSub = !expiryDate || expiryDate > now;
+      if (data.hasUltra5xAccess === true || (data.tier === 'ultra_999k' && isActiveSub)) {
+        const expiresAt = expiryDate > now ? Math.min(now + this.ttlMs, expiryDate) : now + this.ttlMs;
+        if ((this.versions.get(userId) || 0) !== version) return this.getLimit(userId);
+        this.cache.set(userId, { tier: 'ultra_999k', limit: VIDEO_LIMITS_BY_TIER.ultra_999k, expiresAt });
+        return VIDEO_LIMITS_BY_TIER.ultra_999k;
+      }
       const tier = data.tier === 'free' || (expiryDate > now && VIDEO_LIMITS_BY_TIER[data.tier]) ? data.tier : 'free';
       const limit = VIDEO_LIMITS_BY_TIER[tier] || VIDEO_LIMITS_BY_TIER.free;
       const expiresAt = expiryDate > now ? Math.min(now + this.ttlMs, expiryDate) : now + this.ttlMs;
@@ -95,9 +117,10 @@ class UserVideoLimitProvider {
   }
 
   invalidate(userId) {
-    this.cache.delete(userId);
-    this.pendingReads.delete(userId);
-    this.versions.set(userId, (this.versions.get(userId) || 0) + 1);
+    const cacheKey = String(userId || '').trim().replace(/^aqua_(?:food_|fashion_)?/, '') || String(userId || '');
+    this.cache.delete(cacheKey);
+    this.pendingReads.delete(cacheKey);
+    this.versions.set(cacheKey, (this.versions.get(cacheKey) || 0) + 1);
   }
 }
 
@@ -196,6 +219,7 @@ class PerUserVideoScheduler {
   }
 
   async findEligibleTask() {
+    let fallbackSelection = null;
     for (let index = 0; index < this.queue.length; index++) {
       const taskId = this.queue[index];
       const userId = this.getUserId(taskId) || 'anonymous';
@@ -205,9 +229,17 @@ class PerUserVideoScheduler {
       } catch (error) {
         this.onError(error, taskId);
       }
-      if (this.activeForUser(userId) < userLimit) return { index, userId };
+      if (this.activeForUser(userId) < userLimit) {
+        // Ưu tiên hàng đợi cho gói Ultra 5x (userLimit >= 5) lên trước gói thường
+        if (userLimit >= 5) {
+          return { index, userId };
+        }
+        if (!fallbackSelection) {
+          fallbackSelection = { index, userId };
+        }
+      }
     }
-    return null;
+    return fallbackSelection;
   }
 }
 

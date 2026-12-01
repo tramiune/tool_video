@@ -37,7 +37,12 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY || '', {
 
 const ADMIN_EMAILS = ['traderfinn0312@gmail.com'];
 
+const ULTRA_5X_PACKAGE_IDS = [
+  'ultra_999k'
+];
+
 const DRAMA_PACKAGE_IDS = [
+  'ultra_999k',
   'master_499k',
   'drama_500k',
   'vip_399k'
@@ -51,7 +56,8 @@ const PROMPT_199K_PACKAGE_IDS = [
   'master_499k',
   'drama_500k',
   'pro_499k',
-  'master_899k'
+  'master_899k',
+  'ultra_999k'
 ];
 
 const NO_WATERMARK_PACKAGE_IDS = [
@@ -59,6 +65,7 @@ const NO_WATERMARK_PACKAGE_IDS = [
   'vip_399k',
   'master_499k',
   'drama_500k',
+  'ultra_999k',
   'hocvien_package',
   'hocvien'
 ];
@@ -72,9 +79,27 @@ const ALL_MONTHLY_PACKAGE_IDS = [
   'vip_399k',
   'master_499k',
   'drama_500k',
+  'ultra_999k',
   'hocvien_package',
   'hocvien'
 ];
+
+const PACKAGE_TIER_RANK = {
+  free: 0,
+  hocvien: 1,
+  hocvien_package: 1,
+  basic_69k: 1,
+  standard_99k: 1,
+  premium_169k: 2,
+  premium_199k: 2,
+  pro_299k: 3,
+  vip_399k: 4,
+  master_499k: 4,
+  drama_500k: 4,
+  pro_499k: 4,
+  master_899k: 4,
+  ultra_999k: 5
+};
 
 /**
  * Xác thực Bearer token được cấp bởi Supabase Auth
@@ -113,24 +138,28 @@ async function getSupabaseUserSubscription(userId, email = '') {
     return {
       isAdmin: true,
       isSuperAdmin: true,
+      hasUltra5xAccess: true,
       hasDramaVideoAccess: true,
       hasPromptToolAccess: true,
       hasMonthlySubAccess: true,
       noWatermark: true,
+      maxConcurrentStreams: 5,
       tier: 'admin',
       activePackage: null
     };
   }
 
-  const cleanUserId = String(userId || '').trim().replace(/^aqua_(food_)?/, '');
+  const cleanUserId = String(userId || '').trim().replace(/^aqua_(?:food_|fashion_)?/, '');
   const isValidUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanUserId);
   if (!isValidUuid && !normEmail) {
     return {
       isAdmin: false,
       isSuperAdmin: false,
+      hasUltra5xAccess: false,
       hasDramaVideoAccess: false,
       hasMonthlySubAccess: false,
       noWatermark: false,
+      maxConcurrentStreams: 1,
       tier: 'free',
       activePackage: null
     };
@@ -211,23 +240,35 @@ async function getSupabaseUserSubscription(userId, email = '') {
       };
     }
 
-    const latest = topups[0];
-    const pkgId = latest.package_id;
+    // Chọn gói có cấp bậc cao nhất đang còn hạn trong 30 ngày (ưu tiên gói mới nhất nếu cùng cấp)
+    let bestTopup = topups[0];
+    let bestRank = PACKAGE_TIER_RANK[bestTopup.package_id] || 0;
+    for (const t of topups) {
+      const r = PACKAGE_TIER_RANK[t.package_id] || 0;
+      if (r > bestRank) {
+        bestRank = r;
+        bestTopup = t;
+      }
+    }
+    const pkgId = bestTopup.package_id;
 
-    const hasDramaVideoAccess = topups.some(t => DRAMA_PACKAGE_IDS.includes(t.package_id));
-    const hasPromptToolAccess = topups.some(t => PROMPT_199K_PACKAGE_IDS.includes(t.package_id));
-    const noWatermark = topups.some(t => NO_WATERMARK_PACKAGE_IDS.includes(t.package_id));
-    const hasMonthlySubAccess = topups.some(t => ALL_MONTHLY_PACKAGE_IDS.includes(t.package_id));
+    const hasUltra5xAccess = topups.some(t => ULTRA_5X_PACKAGE_IDS.includes(t.package_id));
+    const hasDramaVideoAccess = hasUltra5xAccess || topups.some(t => DRAMA_PACKAGE_IDS.includes(t.package_id));
+    const hasPromptToolAccess = hasDramaVideoAccess || topups.some(t => PROMPT_199K_PACKAGE_IDS.includes(t.package_id));
+    const noWatermark = hasUltra5xAccess || topups.some(t => NO_WATERMARK_PACKAGE_IDS.includes(t.package_id));
+    const hasMonthlySubAccess = hasUltra5xAccess || topups.some(t => ALL_MONTHLY_PACKAGE_IDS.includes(t.package_id));
 
     return {
       isAdmin: false,
       isSuperAdmin: false,
+      hasUltra5xAccess,
       hasDramaVideoAccess,
       hasPromptToolAccess,
       hasMonthlySubAccess,
       noWatermark,
+      maxConcurrentStreams: hasUltra5xAccess ? 5 : 1,
       tier: pkgId,
-      activePackage: latest
+      activePackage: bestTopup
     };
   } catch (err) {
     logger.error('[Supabase] getSupabaseUserSubscription error:', err.message);
@@ -389,6 +430,7 @@ module.exports = {
   ensureSupabaseProfile,
   processSupabasePayment,
   recordClaimedPaymentToSupabase,
+  ULTRA_5X_PACKAGE_IDS,
   DRAMA_PACKAGE_IDS,
   ALL_MONTHLY_PACKAGE_IDS,
   NO_WATERMARK_PACKAGE_IDS,

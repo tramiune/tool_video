@@ -717,7 +717,7 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 function parseSupabaseUserId(raw) {
   if (!raw) return null;
-  const str = String(raw).trim().replace(/^aqua_(food_)?/, '');
+  const str = String(raw).trim().replace(/^aqua_(?:food_|fashion_)?/, '');
   return UUID_REGEX.test(str) ? str : null;
 }
 
@@ -730,7 +730,14 @@ const userVideoLimits = new UserVideoLimitProvider({
 });
 const videoScheduler = new PerUserVideoScheduler({
   globalLimit: VIDEO_CONCURRENCY,
-  getUserId: taskId => tasks[taskId]?.userId || 'anonymous',
+  getUserId: taskId => {
+    const t = tasks[taskId];
+    if (!t) return 'anonymous';
+    if (String(t.toolType || '') === 'drama_child_ultra5x') {
+      return `__ultra5x_drama_${String(t.userEmail || 'pool').toLowerCase()}`;
+    }
+    return t.userId || 'anonymous';
+  },
   getUserLimit: userId => userVideoLimits.getLimit(userId),
   runTask: taskId => runVideoTask(taskId),
   onError: (error, taskId) => logger.error(`[Video] Scheduler error${taskId ? ` for ${taskId}` : ''}`, error)
@@ -2058,12 +2065,14 @@ async function requireDramaAccess(req, res, next) {
     const aquaUid = req.headers['x-aqua-user-id'];
     if (aquaUid) {
       const hasSub = req.headers['x-aqua-drama-sub'] === '1';
+      const hasUltra = req.headers['x-aqua-ultra-5x'] === '1';
       req.authUser = {
         uid: String(aquaUid),
         email: String(req.headers['x-aqua-user-email'] || 'aqua@aquaai.vn'),
         isAdmin: false,
         isSuperAdmin: false,
-        hasDramaVideoAccess: hasSub
+        hasUltra5xAccess: hasUltra,
+        hasDramaVideoAccess: hasSub || hasUltra
       };
       return next();
     }
@@ -2081,6 +2090,7 @@ async function requireDramaAccess(req, res, next) {
           email: supaUser.email || null,
           isAdmin: sub.isAdmin,
           isSuperAdmin: sub.isSuperAdmin,
+          hasUltra5xAccess: Boolean(sub.hasUltra5xAccess || sub.isAdmin),
           hasDramaVideoAccess: sub.hasDramaVideoAccess,
           hasPromptToolAccess: Boolean(sub.hasPromptToolAccess || sub.hasDramaVideoAccess),
           hasMonthlySubAccess: sub.hasMonthlySubAccess,
@@ -2099,12 +2109,16 @@ async function requireDramaAccess(req, res, next) {
     const email = String(decoded.email || userData.email || '').toLowerCase();
     const ADMIN_EMAILS = ['traderfinn0312@gmail.com'];
     const isAdmin = userData.isAdmin === true || ADMIN_EMAILS.includes(email);
+    const isActiveUltra5xTier =
+      userData.tier === 'ultra_999k' &&
+      (!userData.expiryDate || Number(userData.expiryDate) > Date.now());
+    const hasUltra5xAccess = isAdmin || isActiveUltra5xTier;
     const isActiveDramaTier =
-      ['drama_500k', 'master_499k', 'vip_399k', 'pro_499k', 'master_899k'].includes(userData.tier) &&
+      ['ultra_999k', 'drama_500k', 'master_499k', 'vip_399k', 'pro_499k', 'master_899k'].includes(userData.tier) &&
       (!userData.expiryDate || Number(userData.expiryDate) > Date.now());
     const hasDramaVideoAccess = isAdmin || userData.hasDramaAccess === true || isActiveDramaTier;
     const isActivePrompt199kTier =
-      ['premium_169k', 'premium_199k', 'pro_299k', 'vip_399k', 'master_499k', 'drama_500k', 'pro_499k', 'master_899k'].includes(userData.tier) &&
+      ['premium_169k', 'premium_199k', 'pro_299k', 'vip_399k', 'master_499k', 'drama_500k', 'pro_499k', 'master_899k', 'ultra_999k'].includes(userData.tier) &&
       (!userData.expiryDate || Number(userData.expiryDate) > Date.now());
     const hasPromptToolAccess = isAdmin || hasDramaVideoAccess || isActivePrompt199kTier;
     const isActiveMonthlyTier =
@@ -2116,6 +2130,7 @@ async function requireDramaAccess(req, res, next) {
       email: decoded.email || userData.email || null,
       isAdmin,
       isSuperAdmin: isAdmin,
+      hasUltra5xAccess,
       hasDramaVideoAccess,
       hasPromptToolAccess,
       hasMonthlySubAccess,
@@ -3116,7 +3131,38 @@ async function syncTrialMediaToMeo3Tasks(authUser, simJob) {
   try {
     const scenes = Array.isArray(simJob.scenes) ? simJob.scenes : [];
     const baseMs = Number(simJob.createdAt || Date.now());
-    const writes = [];
+    const nowMs = Date.now();
+    const uid = String(authUser.uid);
+    const email = authUser.email || null;
+    const rows = [];
+
+    const pushRow = ({ id, type, model, prompt, mediaUrl, startImage = null, durationSeconds = null, createdAt }) => {
+      if (!mediaUrl) return;
+      rows.push({
+        id,
+        user_id: uid,
+        user_email: email,
+        type,
+        status: 'completed',
+        prompt,
+        aspect_ratio: '9:16',
+        model,
+        count: 1,
+        duration_seconds: durationSeconds,
+        start_image: startImage,
+        end_image: null,
+        reference_images: [],
+        media: [{ url: mediaUrl, status: 'success', mediaId: id }],
+        media_url: mediaUrl,
+        tool_type: 'drama_trial',
+        progress: 100,
+        retry_count: 0,
+        created_at: createdAt,
+        updated_at: nowMs,
+        app: 'meo3'
+      });
+    };
+
     scenes.forEach((sc, idx) => {
       const scNum = sc.index || (idx + 1);
       const scTitle = sc.title || `Cảnh ${scNum}`;
@@ -3124,86 +3170,76 @@ async function syncTrialMediaToMeo3Tasks(authUser, simJob) {
       const endImg = sc.endImageUrl || null;
       const vidUrl = sc.videoUrl || null;
       if (idx === 0 && startImg) {
-        writes.push({
-          docId: `${simJob.id}_s${scNum}_start`,
-          data: {
-            userId: authUser.uid,
-            email: authUser.email || null,
-            type: 'image',
-            status: 'completed',
-            aspectRatio: '9:16',
-            model: 'nano_banana_2',
-            prompt: `Cảnh ${scNum} (Ảnh đầu) — ${scTitle}`,
-            mediaUrl: startImg,
-            dramaJobId: simJob.id,
-            createdAt: baseMs + (idx * 3 + 1) * 1000,
-            completedAt: Date.now()
-          }
+        pushRow({
+          id: `${simJob.id}_s${scNum}_start`,
+          type: 'image',
+          model: 'nano_banana_2',
+          prompt: `Cảnh ${scNum} (Ảnh đầu) — ${scTitle}`,
+          mediaUrl: startImg,
+          startImage: startImg,
+          createdAt: baseMs + (idx * 3 + 1) * 1000
         });
       }
       if (endImg) {
-        writes.push({
-          docId: `${simJob.id}_s${scNum}_end`,
-          data: {
-            userId: authUser.uid,
-            email: authUser.email || null,
-            type: 'image',
-            status: 'completed',
-            aspectRatio: '9:16',
-            model: 'nano_banana_2',
-            prompt: `Cảnh ${scNum} (Ảnh cuối) — ${scTitle}`,
-            mediaUrl: endImg,
-            dramaJobId: simJob.id,
-            createdAt: baseMs + (idx * 3 + 2) * 1000,
-            completedAt: Date.now()
-          }
+        pushRow({
+          id: `${simJob.id}_s${scNum}_end`,
+          type: 'image',
+          model: 'nano_banana_2',
+          prompt: `Cảnh ${scNum} (Ảnh cuối) — ${scTitle}`,
+          mediaUrl: endImg,
+          startImage: startImg,
+          createdAt: baseMs + (idx * 3 + 2) * 1000
         });
       }
       if (vidUrl) {
-        writes.push({
-          docId: `${simJob.id}_s${scNum}_vid`,
-          data: {
-            userId: authUser.uid,
-            email: authUser.email || null,
-            type: 'video',
-            status: 'completed',
-            aspectRatio: '9:16',
-            model: 'mother-in-law',
-            durationSeconds: 8,
-            startImage: startImg,
-            prompt: `Cảnh ${scNum} (8s) — ${scTitle}`,
-            mediaUrl: vidUrl,
-            dramaJobId: simJob.id,
-            createdAt: baseMs + (idx * 3 + 3) * 1000,
-            completedAt: Date.now()
-          }
+        pushRow({
+          id: `${simJob.id}_s${scNum}_vid`,
+          type: 'video',
+          model: 'mother-in-law',
+          prompt: `Cảnh ${scNum} (8s) — ${scTitle}`,
+          mediaUrl: vidUrl,
+          startImage: startImg,
+          durationSeconds: 8,
+          createdAt: baseMs + (idx * 3 + 3) * 1000
         });
       }
     });
+
     if (simJob.status === 'completed' && simJob.finalUrl) {
       const firstStart = scenes[0]?.startImageUrl || scenes[0]?.imageUrl || null;
-      writes.push({
-        docId: `${simJob.id}_final`,
-        data: {
-          userId: authUser.uid,
-          email: authUser.email || null,
-          type: 'video',
-          status: 'completed',
-          aspectRatio: '9:16',
-          model: 'mother-in-law',
-          durationSeconds: Math.max(16, scenes.length * 8),
-          startImage: firstStart,
-          prompt: `Phim Mẹ chồng nàng dâu (Tập ${simJob.episodeNumber || 1}): ${simJob.title || ''}`,
-          mediaUrl: simJob.finalUrl,
-          dramaJobId: simJob.id,
-          isMergedEpisode: true,
-          createdAt: baseMs + (scenes.length * 3 + 4) * 1000,
-          completedAt: Date.now()
-        }
+      pushRow({
+        id: `${simJob.id}_final`,
+        type: 'video',
+        model: 'mother-in-law',
+        prompt: `Phim Mẹ chồng nàng dâu (Tập ${simJob.episodeNumber || 1}): ${simJob.title || ''}`,
+        mediaUrl: simJob.finalUrl,
+        startImage: firstStart,
+        durationSeconds: Math.max(16, scenes.length * 8),
+        createdAt: baseMs + (scenes.length * 3 + 4) * 1000
       });
     }
-    await Promise.all(writes.map(w => db.collection('tasks').doc(w.docId).set(w.data, { merge: true }).catch(() => {})));
-  } catch (_) {}
+
+    if (rows.length === 0) return;
+
+    // Chỉ chèn những item chưa có trong Supabase `tasks` để tránh spam Realtime UPDATE ở mỗi lượt poll 3s
+    const ids = rows.map(r => r.id);
+    const { data: existingRows } = await supabase
+      .from('tasks')
+      .select('id')
+      .in('id', ids);
+    const existingSet = new Set((existingRows || []).map(r => r.id));
+    const toInsert = rows.filter(r => !existingSet.has(r.id));
+    if (toInsert.length > 0) {
+      const { error: insErr } = await supabase
+        .from('tasks')
+        .upsert(toInsert, { onConflict: 'id', ignoreDuplicates: true });
+      if (insErr) {
+        logger.warn(`[DramaTrial] Failed to sync trial media to Supabase tasks: ${insErr.message}`);
+      }
+    }
+  } catch (err) {
+    logger.warn(`[DramaTrial] syncTrialMediaToMeo3Tasks error: ${err?.message || err}`);
+  }
 }
 
 app.get('/api/drama/trial-status', requireDramaAccess, async (req, res) => {
@@ -3852,9 +3888,10 @@ function buildMeo3BridgeHeaders(authUser) {
   return {
     'X-Meo3-User-Id': String(authUser?.uid || ''),
     'X-Meo3-User-Email': String(authUser?.email || 'user@meo3.cloud'),
-    'X-Meo3-Drama-Sub': authUser?.hasDramaVideoAccess ? '1' : '0',
-    'X-Meo3-Prompt-Sub': (authUser?.hasPromptToolAccess || authUser?.hasDramaVideoAccess) ? '1' : '0',
-    'X-Meo3-Monthly-Sub': (authUser?.hasMonthlySubAccess || authUser?.hasPromptToolAccess || authUser?.hasDramaVideoAccess) ? '1' : '0',
+    'X-Meo3-Ultra-5x': (authUser?.hasUltra5xAccess || authUser?.isSuperAdmin) ? '1' : '0',
+    'X-Meo3-Drama-Sub': (authUser?.hasDramaVideoAccess || authUser?.hasUltra5xAccess) ? '1' : '0',
+    'X-Meo3-Prompt-Sub': (authUser?.hasPromptToolAccess || authUser?.hasDramaVideoAccess || authUser?.hasUltra5xAccess) ? '1' : '0',
+    'X-Meo3-Monthly-Sub': (authUser?.hasMonthlySubAccess || authUser?.hasPromptToolAccess || authUser?.hasDramaVideoAccess || authUser?.hasUltra5xAccess) ? '1' : '0',
     'X-Meo3-Is-Admin': authUser?.isSuperAdmin ? '1' : '0'
   };
 }
@@ -4561,7 +4598,9 @@ const AUDIO_LIMITS = {
   vip_399k: 999999,
   master_499k: 999999,
   drama_500k: 999999,
-  master_899k: 999999
+  master_899k: 999999,
+  ultra_999k: 999999,
+  admin: 999999
 };
 
 function audioLimitFor(tier) {
@@ -5012,56 +5051,101 @@ function startSupabaseListener() {
   setInterval(checkPendingSupabaseTasks, 5000);
 }
 
-// ─── IMAGE WORKER (concurrent) ──────────────────────────────────────────────
+// ─── IMAGE WORKER (concurrent, per-user limit & Ultra 5x priority) ──────────
+let _drainingImageQueue = false;
+let _pendingImageDrain = false;
 
 function drainImageQueue() {
-  const maxConcurrentImages = 10;
-  if (activeImageWorkers >= maxConcurrentImages) {
+  if (_drainingImageQueue) {
+    _pendingImageDrain = true;
     return;
   }
+  void _drainImageQueueAsync().catch(err => logger.error('[Image] drainImageQueue error:', err));
+}
 
-  // Determine which users currently have an active image task
-  const activeUsers = new Set();
-  for (const tid in tasks) {
-    const t = tasks[tid];
-    if (t.type === 'image' && t.status === 'generating' && !t.isAdmin && t.userId && t.userId !== 'anonymous') {
-      activeUsers.add(t.userId);
-    }
+async function _drainImageQueueAsync() {
+  if (_drainingImageQueue) {
+    _pendingImageDrain = true;
+    return;
   }
+  _drainingImageQueue = true;
+  const maxConcurrentImages = parseInt(process.env.IMAGE_CONCURRENCY || '10', 10);
+  try {
+    do {
+      _pendingImageDrain = false;
+      while (activeImageWorkers < maxConcurrentImages && imageQueue.length > 0) {
+        // Đếm số tác vụ ảnh đang chạy theo từng user (chuẩn hóa bỏ tiền tố aqua_)
+        const activeCountByUser = new Map();
+        for (const tid in tasks) {
+          const t = tasks[tid];
+          if (t && t.type === 'image' && t.status === 'generating' && !t.isAdmin && t.userId && t.userId !== 'anonymous') {
+            const normUid = String(t.userId).trim().replace(/^aqua_(?:food_|fashion_)?/, '') || String(t.userId);
+            activeCountByUser.set(normUid, (activeCountByUser.get(normUid) || 0) + 1);
+          }
+        }
 
-  for (let i = 0; i < imageQueue.length; i++) {
-    const taskId = imageQueue[i];
-    const task = tasks[taskId];
-    if (!task) {
-      imageQueue.splice(i, 1);
-      i--;
-      continue;
-    }
+        let chosenIndex = -1;
+        let fallbackIndex = -1;
 
-    if (activeImageWorkers >= maxConcurrentImages) {
-      return; // Global capacity reached
-    }
+        for (let i = 0; i < imageQueue.length; i++) {
+          const taskId = imageQueue[i];
+          const task = tasks[taskId];
+          if (!task) {
+            imageQueue.splice(i, 1);
+            i--;
+            continue;
+          }
 
-    const isAdmin = task.isAdmin === true;
-    const userId = task.userId;
-    if (!isAdmin && userId && userId !== 'anonymous' && activeUsers.has(userId)) {
-      continue; // This user already has an active image task, skip to next in queue
-    }
+          const isAdmin = task.isAdmin === true;
+          const userId = task.userId;
+          let userLimit = isAdmin ? 5 : 1;
+          if (!isAdmin && userId && userId !== 'anonymous') {
+            try {
+              userLimit = Math.max(1, Number(await userVideoLimits.getLimit(userId)) || 1);
+            } catch (_) {
+              userLimit = 1;
+            }
+          } else if (String(task.toolType || '') === 'drama_child_ultra5x') {
+            userLimit = 5;
+          }
 
-    // Found a runnable task
-    imageQueue.splice(i, 1);
-    activeImageWorkers++;
-    if (!isAdmin && userId && userId !== 'anonymous') {
-      activeUsers.add(userId);
-    }
+          const normUid = userId && userId !== 'anonymous'
+            ? (String(userId).trim().replace(/^aqua_(?:food_|fashion_)?/, '') || String(userId))
+            : null;
+          const activeForUser = normUid ? (activeCountByUser.get(normUid) || 0) : 0;
 
-    runImageTask(taskId).finally(() => {
-      activeImageWorkers = Math.max(0, activeImageWorkers - 1);
-      drainImageQueue();
-    });
+          if (!isAdmin && normUid && activeForUser >= userLimit) {
+            continue;
+          }
 
-    // Reset loop to scan from the beginning now that queue changed
-    i = -1;
+          // Ưu tiên hàng đợi cho user Ultra 5x (userLimit >= 5) lên trước gói thường
+          if (userLimit >= 5) {
+            chosenIndex = i;
+            break;
+          }
+          if (fallbackIndex === -1) {
+            fallbackIndex = i;
+          }
+        }
+
+        const pickIdx = chosenIndex !== -1 ? chosenIndex : fallbackIndex;
+        if (pickIdx === -1) break;
+
+        const [taskId] = imageQueue.splice(pickIdx, 1);
+        const task = tasks[taskId];
+        if (!task) continue;
+
+        activeImageWorkers++;
+        task.status = 'generating';
+
+        runImageTask(taskId).finally(() => {
+          activeImageWorkers = Math.max(0, activeImageWorkers - 1);
+          drainImageQueue();
+        });
+      }
+    } while (_pendingImageDrain && activeImageWorkers < maxConcurrentImages && imageQueue.length > 0);
+  } finally {
+    _drainingImageQueue = false;
   }
 }
 
@@ -5083,7 +5167,7 @@ async function processImageInput(imgInput, client = apiClient) {
   return imgInput; // Return as-is if it's already a mediaId or something else
 }
 
-const NO_WATERMARK_TIERS = new Set(['pro_299k', 'vip_399k', 'master_499k', 'drama_500k', 'master_899k']);
+const NO_WATERMARK_TIERS = new Set(['pro_299k', 'vip_399k', 'master_499k', 'drama_500k', 'master_899k', 'ultra_999k']);
 
 async function resolveTaskWatermarkText(task) {
   if (!task) return null;

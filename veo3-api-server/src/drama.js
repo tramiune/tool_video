@@ -4,7 +4,7 @@ const path = require('path');
 const { spawn } = require('child_process');
 
 const { db } = require('./firebase_worker');
-const { supabase } = require('./supabase_client');
+const { supabase, getSupabaseUserSubscription } = require('./supabase_client');
 const { uploadToR2 } = require('./s3_uploader');
 const { logger, sleep } = require('./utils');
 const audioClient = require('./audio_client');
@@ -613,6 +613,35 @@ async function concatenateClips(jobId, clipPaths) {
   }
 }
 
+async function resolveDramaParallelLimit(job) {
+  if (!job) return 1;
+  if (Number(job.maxParallel || 0) >= 5) return 5;
+  const email = String(job.userEmail || '').toLowerCase();
+  if (email.includes('traderfinn0312')) return 5;
+  const rawUid = String(job.userId || '').trim();
+  if (!rawUid || rawUid === 'anonymous') return 1;
+  try {
+    const supaSub = await getSupabaseUserSubscription(rawUid, email);
+    if (supaSub && (supaSub.isAdmin || supaSub.hasUltra5xAccess || supaSub.tier === 'ultra_999k')) {
+      return 5;
+    }
+  } catch (_) {}
+  try {
+    const cleanUid = rawUid.replace(/^aqua_(?:food_|fashion_)?/, '');
+    if (cleanUid) {
+      const userDoc = await db.collection('users').doc(cleanUid).get();
+      if (userDoc.exists) {
+        const d = userDoc.data() || {};
+        const isExpired = Boolean(d.expiryDate && Number(d.expiryDate) < Date.now());
+        if (d.isAdmin === true || (!isExpired && d.tier === 'ultra_999k')) {
+          return 5;
+        }
+      }
+    }
+  } catch (_) {}
+  return 1;
+}
+
 async function runDramaJob(jobId) {
   const jobRef = db.collection('drama_jobs').doc(jobId);
   let failedSceneIndex = null;
@@ -692,14 +721,36 @@ async function runDramaJob(jobId) {
     const totalSteps = job.scenes.length * 3;
     const tempDir = await fsp.mkdtemp(path.join(os.tmpdir(), `drama-${jobId}-`));
     const clipPaths = [];
+    const parallelLimit = await resolveDramaParallelLimit(job);
+    logger.info(`[Drama] Job ${jobId} started (${job.scenes.length} scenes, parallelLimit=${parallelLimit})`);
 
     try {
-      // Process scenes sequentially with Start-to-End frame chaining:
+      // Process scenes with Start-to-End frame chaining:
       // - Scene 1 (index 0): startImage is generated via AI.
       // - Scene N (index > 0): startImage is the endImage of Scene N-1 (chained).
       // - Each scene's endImage is generated via Image-to-Image using its startImage as reference.
-      // - Each scene's video is generated with startImage and endImage.
+      // - Normal tier (parallelLimit = 1): each scene renders video sequentially.
+      // - Ultra 5x (parallelLimit = 5): image chain runs seamlessly while scene videos fire immediately in parallel (up to 5 streams)!
+      const sceneImagePairs = [];
+      const videoPromises = [];
+      let activeVideoSlots = 0;
+      const videoWaiters = [];
+      const acquireVideoSlot = async () => {
+        while (activeVideoSlots >= parallelLimit) {
+          await new Promise(resolve => videoWaiters.push(resolve));
+        }
+        activeVideoSlots++;
+      };
+      const releaseVideoSlot = () => {
+        activeVideoSlots = Math.max(0, activeVideoSlots - 1);
+        const next = videoWaiters.shift();
+        if (next) next();
+      };
+      let completedVideosCount = 0;
+      let firstVideoError = null;
+
       for (let index = 0; index < job.scenes.length; index++) {
+        if (firstVideoError) break;
         failedSceneIndex = index;
         snapshot = await jobRef.get();
         job = snapshot.data();
@@ -747,6 +798,7 @@ async function runDramaJob(jobId) {
                 count: 1,
                 referenceImages,
                 dramaJobId: jobId,
+                priorityStreams: parallelLimit,
                 sceneIndex: index,
                 createdAt: Date.now()
               },
@@ -755,7 +807,7 @@ async function runDramaJob(jobId) {
               progressUpdate: {
                 status: 'generating',
                 currentScene: index + 1,
-                progress: Math.round(((index * 3) / totalSteps) * 100)
+                progress: parallelLimit > 1 ? 15 : Math.round(((index * 3) / totalSteps) * 100)
               }
             });
             startImageUrl = imageResult.url;
@@ -768,12 +820,12 @@ async function runDramaJob(jobId) {
               imageStatus: 'completed',
               status: 'start_image_completed'
             }, {
-              progress: Math.round(((index * 3 + 0.8) / totalSteps) * 100)
+              progress: parallelLimit > 1 ? 18 : Math.round(((index * 3 + 0.8) / totalSteps) * 100)
             });
           } else {
             // Scene N (N > 0): Start image chained from endImage of previous scene!
             const prevScene = job.scenes[index - 1];
-            startImageUrl = prevScene?.endImageUrl || prevScene?.imageUrl || null;
+            startImageUrl = sceneImagePairs[index - 1]?.endImageUrl || prevScene?.endImageUrl || prevScene?.imageUrl || null;
             if (!startImageUrl && prevScene?.videoUrl) {
               // Fallback: extract last frame from previous video if endImageUrl is missing
               logger.info(`[Drama] Extracting last frame from scene ${index} video: ${prevScene.videoUrl}`);
@@ -802,7 +854,7 @@ async function runDramaJob(jobId) {
               startImageStatus: 'completed',
               imageStatus: 'completed',
               status: 'start_image_completed'
-            }, {
+            }, parallelLimit > 1 ? {} : {
               progress: Math.round(((index * 3 + 0.8) / totalSteps) * 100)
             });
             logger.success(`[Drama] Scene ${index + 1} startImage chained from Scene ${index}: ${startImageUrl}`);
@@ -826,9 +878,12 @@ async function runDramaJob(jobId) {
           let hasWideAnchor = false;
           if (isZoomOutScene && index > 0) {
             const wideAnchorUrl =
+              sceneImagePairs[index - 1]?.startImageUrl ||
               job.scenes[index - 1]?.startImageUrl ||
               job.scenes[index - 1]?.imageUrl ||
+              sceneImagePairs[0]?.endImageUrl ||
               job.scenes[0]?.endImageUrl ||
+              sceneImagePairs[0]?.startImageUrl ||
               job.scenes[0]?.startImageUrl ||
               job.scenes[0]?.imageUrl ||
               null;
@@ -856,16 +911,19 @@ async function runDramaJob(jobId) {
               count: 1,
               referenceImages: endRefImages,
               dramaJobId: jobId,
+              priorityStreams: parallelLimit,
               sceneIndex: index,
               createdAt: Date.now()
             },
             timeoutMs: IMAGE_TIMEOUT_MS,
             stageStatus: 'end_image_processing',
-            progressUpdate: {
-              status: 'generating',
-              currentScene: index + 1,
-              progress: Math.round(((index * 3 + 1) / totalSteps) * 100)
-            }
+            progressUpdate: parallelLimit > 1
+              ? { status: 'generating', currentScene: index + 1 }
+              : {
+                  status: 'generating',
+                  currentScene: index + 1,
+                  progress: Math.round(((index * 3 + 1) / totalSteps) * 100)
+                }
           });
           endImageUrl = endImageResult.url;
           scene.endImageUrl = endImageUrl;
@@ -873,62 +931,148 @@ async function runDramaJob(jobId) {
             endImageUrl,
             endImageStatus: 'completed',
             status: 'end_image_completed'
-          }, {
+          }, parallelLimit > 1 ? {
+            progress: Math.max(20, Math.min(45, Math.round(18 + ((index + 1) / job.scenes.length) * 27)))
+          } : {
             progress: Math.round(((index * 3 + 1.8) / totalSteps) * 100)
           });
           logger.success(`[Drama] Scene ${index + 1} endImage generated via I2I: ${endImageUrl}`);
         }
 
+        sceneImagePairs[index] = { startImageUrl, endImageUrl };
+
         // 3. Generate Video for this scene with startImage & endImage attached
-        snapshot = await jobRef.get();
-        job = snapshot.data();
-        if (job.status === 'failed') {
-          logger.info(`[Drama] Job ${jobId} aborted before video of scene ${index + 1} due to cancellation.`);
-          return;
-        }
-        scene = job.scenes[index];
-        let videoUrl = scene.videoUrl;
-        const vidExists = await checkUrlExists(videoUrl);
-        if (!videoUrl || !vidExists) {
-          const videoResult = await runChildTaskWithRetry({
-            jobRef,
-            job: { ...job, characters: job.characters || [] },
-            sceneIndex: index,
-            taskType: 'video',
-            prompt: buildScenePrompt(job, scene, 'video', index),
-            extraTaskData: {
-              userId: job.userId,
-              email: job.userEmail || null,
-              type: 'video',
-              status: 'pending',
-              aspectRatio: '9:16',
-              model: 'veo_3_1_lite',
-              count: 1,
-              durationSeconds: 8,
-              startImage: startImageUrl,
-              endImage: endImageUrl,
-              dramaJobId: jobId,
-              sceneIndex: index,
-              createdAt: Date.now()
-            },
-            timeoutMs: VIDEO_TIMEOUT_MS,
-            stageStatus: 'video_processing',
-            maxAttempts: 4,
-            progressUpdate: {
-              status: 'generating',
-              currentScene: index + 1,
-              progress: Math.round(((index * 3 + 2) / totalSteps) * 100)
+        if (parallelLimit > 1) {
+          // Ultra 5x: bắn luôn video cảnh này vào pool chạy song song (tối đa 5 luồng cùng lúc)
+          const sceneIdxCopy = index;
+          const startImgCopy = startImageUrl;
+          const endImgCopy = endImageUrl;
+          const sceneObjCopy = { ...scene, startImageUrl: startImgCopy, endImageUrl: endImgCopy };
+          const jobCopy = { ...job, characters: job.characters || [] };
+
+          const videoTaskPromise = (async () => {
+            await acquireVideoSlot();
+            try {
+              if (firstVideoError) return;
+              const liveSnap = await jobRef.get();
+              const liveJob = liveSnap.exists ? liveSnap.data() : null;
+              if (!liveJob || liveJob.status === 'failed') {
+                logger.info(`[Drama][Ultra 5x] Job ${jobId} aborted before video of scene ${sceneIdxCopy + 1}.`);
+                return;
+              }
+              const liveScene = (liveJob.scenes || [])[sceneIdxCopy] || sceneObjCopy;
+              let videoUrl = liveScene.videoUrl;
+              const vidExists = await checkUrlExists(videoUrl);
+              if (!videoUrl || !vidExists) {
+                const videoResult = await runChildTaskWithRetry({
+                  jobRef,
+                  job: jobCopy,
+                  sceneIndex: sceneIdxCopy,
+                  taskType: 'video',
+                  prompt: buildScenePrompt(jobCopy, liveScene, 'video', sceneIdxCopy),
+                  extraTaskData: {
+                    userId: job.userId,
+                    email: job.userEmail || null,
+                    type: 'video',
+                    status: 'pending',
+                    aspectRatio: '9:16',
+                    model: 'veo_3_1_lite',
+                    count: 1,
+                    durationSeconds: 8,
+                    startImage: startImgCopy,
+                    endImage: endImgCopy,
+                    dramaJobId: jobId,
+                    priorityStreams: parallelLimit,
+                    sceneIndex: sceneIdxCopy,
+                    createdAt: Date.now()
+                  },
+                  timeoutMs: VIDEO_TIMEOUT_MS,
+                  stageStatus: 'video_processing',
+                  maxAttempts: 4,
+                  progressUpdate: { status: 'generating' }
+                });
+                completedVideosCount++;
+                const pct = Math.min(93, Math.round(45 + (completedVideosCount / job.scenes.length) * 48));
+                await updateScene(jobRef, sceneIdxCopy, {
+                  videoUrl: videoResult.url,
+                  videoStatus: 'completed',
+                  status: 'video_completed'
+                }, { progress: pct });
+                logger.success(`[Drama][Ultra 5x] Scene ${sceneIdxCopy + 1} video completed (${completedVideosCount}/${job.scenes.length}): ${videoResult.url}`);
+              } else {
+                completedVideosCount++;
+              }
+            } catch (vidErr) {
+              if (!firstVideoError) {
+                firstVideoError = vidErr;
+                failedSceneIndex = sceneIdxCopy;
+              }
+              throw vidErr;
+            } finally {
+              releaseVideoSlot();
             }
-          });
-          scene.videoUrl = videoResult.url;
-          await updateScene(jobRef, index, {
-            videoUrl: videoResult.url,
-            videoStatus: 'completed',
-            status: 'video_completed'
-          }, {
-            progress: Math.round(((index * 3 + 2.8) / totalSteps) * 100)
-          });
-          logger.success(`[Drama] Scene ${index + 1} video generated: ${videoResult.url}`);
+          })();
+          videoPromises.push(videoTaskPromise);
+        } else {
+          snapshot = await jobRef.get();
+          job = snapshot.data();
+          if (job.status === 'failed') {
+            logger.info(`[Drama] Job ${jobId} aborted before video of scene ${index + 1} due to cancellation.`);
+            return;
+          }
+          scene = job.scenes[index];
+          let videoUrl = scene.videoUrl;
+          const vidExists = await checkUrlExists(videoUrl);
+          if (!videoUrl || !vidExists) {
+            const videoResult = await runChildTaskWithRetry({
+              jobRef,
+              job: { ...job, characters: job.characters || [] },
+              sceneIndex: index,
+              taskType: 'video',
+              prompt: buildScenePrompt(job, scene, 'video', index),
+              extraTaskData: {
+                userId: job.userId,
+                email: job.userEmail || null,
+                type: 'video',
+                status: 'pending',
+                aspectRatio: '9:16',
+                model: 'veo_3_1_lite',
+                count: 1,
+                durationSeconds: 8,
+                startImage: startImageUrl,
+                endImage: endImageUrl,
+                dramaJobId: jobId,
+                sceneIndex: index,
+                createdAt: Date.now()
+              },
+              timeoutMs: VIDEO_TIMEOUT_MS,
+              stageStatus: 'video_processing',
+              maxAttempts: 4,
+              progressUpdate: {
+                status: 'generating',
+                currentScene: index + 1,
+                progress: Math.round(((index * 3 + 2) / totalSteps) * 100)
+              }
+            });
+            scene.videoUrl = videoResult.url;
+            await updateScene(jobRef, index, {
+              videoUrl: videoResult.url,
+              videoStatus: 'completed',
+              status: 'video_completed'
+            }, {
+              progress: Math.round(((index * 3 + 2.8) / totalSteps) * 100)
+            });
+            logger.success(`[Drama] Scene ${index + 1} video generated: ${videoResult.url}`);
+          }
+        }
+      }
+
+      if (videoPromises.length > 0) {
+        logger.info(`[Drama][Ultra 5x] Job ${jobId} đã xong toàn bộ ảnh nối khung — đang chờ ${videoPromises.length} luồng video song song hoàn tất...`);
+        const settled = await Promise.allSettled(videoPromises);
+        const firstRejected = settled.find(r => r.status === 'rejected');
+        if (firstVideoError || firstRejected) {
+          throw firstVideoError || firstRejected.reason;
         }
       }
 

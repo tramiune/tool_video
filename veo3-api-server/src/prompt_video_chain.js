@@ -20,7 +20,9 @@ const PROMPT_VIDEO_TIER_MAX_DURATION = {
   master_499k: 48,
   drama_500k: 48,
   pro_499k: 48,
-  master_899k: 48
+  master_899k: 48,
+  ultra_999k: 48,
+  admin: 48
 };
 
 function normalizePromptVideoDuration(rawSec) {

@@ -193,7 +193,7 @@ function buildSupabaseChildTaskPayload(taskId, taskType, extraTaskData = {}) {
     reference_images: Array.isArray(extraTaskData.referenceImages) ? extraTaskData.referenceImages : [],
     watermark_text: '', // Tuyệt đối không gắn watermark vào ảnh/video trung gian Drama/AutoTool/Sumo
     tool_type: extraTaskData.dramaJobId
-      ? 'drama_child'
+      ? (Number(extraTaskData.priorityStreams || 1) >= 5 ? 'drama_child_ultra5x' : 'drama_child')
       : (extraTaskData.dramaScriptId ? 'drama_script_child' : 'autotool_child'),
     app: String(extraTaskData.userId || '').startsWith('aqua') ? 'aquaai' : 'meo3',
     created_at: now,
