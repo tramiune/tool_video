@@ -98,9 +98,100 @@ async function callDramaAI({ system, user, temperature = 0.8, maxRetries = 3 }) 
   throw lastError || new Error('Drama AI call failed');
 }
 
+const DRAMA_ZOOM_PRESETS = {
+  no_zoom: {
+    id: 'no_zoom',
+    shotTypes: ['wide_3', 'wide_3', 'wide_3', 'wide_3', 'wide_3', 'wide_3']
+  },
+  zoom_1_early: {
+    id: 'zoom_1_early',
+    shotTypes: ['wide_3', 'wide_3', 'zoom_in_3_to_1', 'zoom_out_1_to_3', 'wide_3', 'wide_3']
+  },
+  zoom_1_late: {
+    id: 'zoom_1_late',
+    shotTypes: ['wide_3', 'wide_3', 'wide_3', 'zoom_in_3_to_1', 'zoom_out_1_to_3', 'wide_3']
+  },
+  zoom_2: {
+    id: 'zoom_2',
+    shotTypes: ['wide_3', 'zoom_in_3_to_1', 'zoom_out_1_to_3', 'zoom_in_3_to_1', 'zoom_out_1_to_3', 'wide_3']
+  }
+};
+
+function rollDramaCreativeStyle({ forceZoomMode = null, forceProverbs = null } = {}) {
+  let zoomPreset = null;
+  if (forceZoomMode && DRAMA_ZOOM_PRESETS[forceZoomMode]) {
+    zoomPreset = DRAMA_ZOOM_PRESETS[forceZoomMode];
+  } else {
+    const r = Math.random();
+    if (r < 0.40) zoomPreset = DRAMA_ZOOM_PRESETS.no_zoom;            // 40%: khóa tĩnh cả 6 cảnh, không zoom
+    else if (r < 0.60) zoomPreset = DRAMA_ZOOM_PRESETS.zoom_1_early;  // 20%: zoom 1 lần ở Cảnh 3 -> 4
+    else if (r < 0.85) zoomPreset = DRAMA_ZOOM_PRESETS.zoom_1_late;   // 25%: zoom 1 lần ở Cảnh 4 -> 5
+    else zoomPreset = DRAMA_ZOOM_PRESETS.zoom_2;                      // 15%: zoom 2 lần (Cảnh 2->3 & 4->5)
+  }
+  const useProverbs = typeof forceProverbs === 'boolean' ? forceProverbs : (Math.random() < 0.55);
+  return { zoomPreset, useProverbs };
+}
+
+function buildDramaZoomArcInstructions(zoomPreset) {
+  const id = zoomPreset?.id || 'zoom_1_late';
+  if (id === 'no_zoom') {
+    return [
+      '- NHỊP GÓC MÁY BẮT BUỘC CHO TẬP NÀY — KHÔNG ZOOM (KHÓA TĨNH TOÀN CẢNH CẢ 6 CẢNH):',
+      '  * `shotType` BẮT BUỘC của 6 cảnh: `["wide_3", "wide_3", "wide_3", "wide_3", "wide_3", "wide_3"]` (tuyệt đối KHÔNG đặt zoom_in hay zoom_out trong tập này).',
+      '  * CẤU TRÚC KỊCH BẢN VIRAL 6 CẢNH (NHỊP ĐỐI ĐÁP SẮC BÉN, LẬT KÈO HẢ HÊ):',
+      '    - Cảnh 1 (index 0, shotType: "wide_3" — HOOK SỐC NGAY GIÂY ĐẦU): Mẹ chồng mở màn bằng yêu sách vô lý hoặc lời móc mỉa cực gắt với vẻ mặt bề trên đắc ý, đánh thẳng vào mâu thuẫn ngay giây đầu.',
+      '    - Cảnh 2 (index 1, shotType: "wide_3" — CHỒNG NHU NHƯỢC ĐỔ DẦU VÀO LỬA): Chồng lúng túng né ánh mắt vợ, bênh mẹ khuyên vợ cứ nhịn cho êm cửa êm nhà, đẩy căng thẳng lên cao.',
+      '    - Cảnh 3 (index 2, shotType: "wide_3" — MẸ CHỒNG ĐƯỢC ĐÀ LẤN TỚI): Thấy con trai bênh, Mẹ chồng càng tự mãn bồi thêm lời bắt bẻ sắc lẹm ép con dâu phải làm theo ý mình ngay.',
+      '    - Cảnh 4 (index 3, shotType: "wide_3" — CON DÂU LẬT KÈO CHẤN ĐỘNG): Con dâu giữ thái độ cực kỳ điềm tĩnh, mỉm cười tự tin nhẹ nhàng nhưng sắc bén, tung ra SỰ THẬT / BẰNG CHỨNG CHẤN ĐỘNG lật ngược 180 độ thế cờ.',
+      '    - Cảnh 5 (index 4, shotType: "wide_3" — ĐÒN CHỐT HẠ): Con dâu chốt dứt khoát nguyên tắc sòng phẳng (hoặc Chồng bàng hoàng quay sang nhìn mẹ nhận ra vợ mình luôn gánh vác), khiến Mẹ chồng mắt mở to sững sờ cứng họng.',
+      '    - Cảnh 6 (index 5, shotType: "wide_3" — QUAY XE 180 ĐỘ HẢ HÊ): Mẹ chồng lập tức xuống giọng cười gượng quay xe chữa cháy cực duyên; Con dâu mỉm cười nhẹ nhàng đầy bản lĩnh.'
+    ];
+  }
+  if (id === 'zoom_1_early') {
+    return [
+      '- NHỊP GÓC MÁY BẮT BUỘC CHO TẬP NÀY — ZOOM QUANG HỌC 1 LẦN GIỮA PHIM (CẢNH 3 -> CẢNH 4):',
+      '  * `shotType` BẮT BUỘC của 6 cảnh: `["wide_3", "wide_3", "zoom_in_3_to_1", "zoom_out_1_to_3", "wide_3", "wide_3"]`.',
+      '  * CẤU TRÚC KỊCH BẢN VIRAL 6 CẢNH:',
+      '    - Cảnh 1 (index 0, shotType: "wide_3" — HOOK SỐC NGAY GIÂY ĐẦU): Mẹ chồng mở màn bằng yêu sách vô lý hoặc câu móc mỉa cực sắc với vẻ bề trên đắc ý, đánh thẳng vào mâu thuẫn ngay giây đầu.',
+      '    - Cảnh 2 (index 1, shotType: "wide_3" — CHỒNG LÚNG TÚNG BÊNH MẸ): Chồng bối rối khuyên vợ cứ nghe theo ý mẹ cho yên nhà, khiến không khí căng lên đỉnh điểm.',
+      '    - Cảnh 3 (index 2, shotType: "zoom_in_3_to_1" — CAO TRÀO LẬT KÈO, ZOOM QUANG HỌC CHẬM MƯỢT): Con dâu điềm tĩnh mỉm cười tự tin, tung ra SỰ THẬT / BẰNG CHỨNG CHẤN ĐỘNG lật ngược 180 độ thế cờ trong lúc máy quay zoom quang học cực chậm, đều tốc độ thẳng vào cận mặt Con dâu.',
+      '    - Cảnh 4 (index 3, shotType: "zoom_out_1_to_3" — CHỐT NGUYÊN TẮC + ZOOM LÙI ÊM): BẮT BUỘC VẪN LÀ CON DÂU NÓI nối liền mạch từ giây 0s để chốt dứt khoát nguyên tắc sòng phẳng; máy quay lùi quang học cực êm ra đủ 3 người, lộ Mẹ chồng mắt mở to há hốc mồm và Chồng bàng hoàng.',
+      '    - Cảnh 5 (index 4, shotType: "wide_3" — CHỒNG TỈNH NGỘ ĐỨNG VỀ PHÍA VỢ): Chồng ngỡ ngàng nhận ra sự thật, quay sang nhẹ nhàng nhưng dứt khoát nói với mẹ để bảo vệ vợ.',
+      '    - Cảnh 6 (index 5, shotType: "wide_3" — QUAY XE 180 ĐỘ HẢ HÊ): Mẹ chồng thấy thế cờ đảo ngược hoàn toàn liền xuống giọng cười gượng quay xe chữa cháy hài hước thâm thúy; Con dâu mỉm cười điềm đạm.'
+    ];
+  }
+  if (id === 'zoom_2') {
+    return [
+      '- NHỊP GÓC MÁY BẮT BUỘC CHO TẬP NÀY — ZOOM QUANG HỌC 2 LẦN CHO 2 CAO TRÀO ĐỐI ĐẦU (CẢNH 2->3 & CẢNH 4->5):',
+      '  * `shotType` BẮT BUỘC của 6 cảnh: `["wide_3", "zoom_in_3_to_1", "zoom_out_1_to_3", "zoom_in_3_to_1", "zoom_out_1_to_3", "wide_3"]`.',
+      '  * CẤU TRÚC KỊCH BẢN VIRAL 6 CẢNH:',
+      '    - Cảnh 1 (index 0, shotType: "wide_3" — MỞ MÀN CĂNG THẲNG): Chồng lúng túng mở lời truyền đạt yêu sách vô lý của mẹ hoặc khuyên vợ chiều theo mẹ, khiến bầu không khí lập tức căng như dây đàn ngay giây đầu.',
+      '    - Cảnh 2 (index 1, shotType: "zoom_in_3_to_1" — CAO TRÀO 1: MẸ CHỒNG RA OAI, ZOOM QUANG HỌC CHẬM MƯỢT): Mẹ chồng nhân đà lên tiếng móc mỉa sắc bén, ép con dâu phải tuân theo ý mình (máy quay zoom quang học cực chậm, đều tốc độ vào cận mặt Mẹ chồng đang nhướng mày bề trên).',
+      '    - Cảnh 3 (index 2, shotType: "zoom_out_1_to_3" — MẸ CHỒNG BỒI ĐÒN TỐI HẬU THƯ + ZOOM LÙI ÊM): BẮT BUỘC VẪN LÀ MẸ CHỒNG NÓI nối liền mạch từ giây 0s bồi thêm câu chốt đầy tự đắc trong lúc máy quay lùi quang học cực êm ra toàn cảnh 3 người.',
+      '    - Cảnh 4 (index 3, shotType: "zoom_in_3_to_1" — CAO TRÀO 2: CON DÂU LẬT KÈO, ZOOM QUANG HỌC CHẬM MƯỢT): Con dâu cực kỳ điềm tĩnh, mỉm cười bản lĩnh tung ra SỰ THẬT / BẰNG CHỨNG CHẤN ĐỘNG đảo ngược 180 độ thế cờ (máy quay zoom quang học cực chậm, đều tốc độ vào cận mặt Con dâu).',
+      '    - Cảnh 5 (index 4, shotType: "zoom_out_1_to_3" — CON DÂU CHỐT HẠ + ZOOM LÙI ÊM): BẮT BUỘC VẪN LÀ CON DÂU NÓI nối liền mạch từ giây 0s chốt dứt khoát nguyên tắc sòng phẳng; máy quay lùi quang học cực êm ra 3 người, lộ Mẹ chồng sững sờ há hốc mồm và Chồng bàng hoàng.',
+      '    - Cảnh 6 (index 5, shotType: "wide_3" — QUAY XE 180 ĐỘ HẢ HÊ): Mẹ chồng lập tức xuống giọng cười gượng quay xe chữa cháy hài hước thâm thúy; Con dâu mỉm cười điềm đạm đầy bản lĩnh.'
+    ];
+  }
+  return [
+    '- NHỊP GÓC MÁY BẮT BUỘC CHO TẬP NÀY — ZOOM QUANG HỌC 1 LẦN Ở CAO TRÀO LẬT KÈO (CẢNH 4 -> CẢNH 5):',
+    '  * `shotType` BẮT BUỘC của 6 cảnh: `["wide_3", "wide_3", "wide_3", "zoom_in_3_to_1", "zoom_out_1_to_3", "wide_3"]`.',
+    '  * CẤU TRÚC KỊCH BẢN VIRAL 6 CẢNH:',
+    '    - Cảnh 1 (index 0, shotType: "wide_3" — HOOK SỐC NGAY GIÂY ĐẦU): Mẹ chồng mở màn bằng yêu sách vô lý hoặc câu móc mỉa thâm thúy, vẻ mặt bề trên đắc ý, nhướng mày cười mỉa — đánh thẳng vào mâu thuẫn ngay giây đầu.',
+    '    - Cảnh 2 (index 1, shotType: "wide_3" — CHỒNG NHU NHƯỢC ĐỔ DẦU VÀO LỬA): Chồng lúng túng né ánh mắt vợ, khuyên vợ cứ nghe theo mẹ cho êm cửa êm nhà, khiến không khí càng căng thẳng.',
+    '    - Cảnh 3 (index 2, shotType: "wide_3" — MẸ CHỒNG ĐƯỢC ĐÀ LẤN TỚI): Thấy con trai bênh, Mẹ chồng càng tự mãn bồi thêm câu móc mỉa sắc bén ép con dâu phải nghe lời ngay lập tức.',
+    '    - Cảnh 4 (index 3, shotType: "zoom_in_3_to_1" — CAO TRÀO LẬT KÈO, ZOOM QUANG HỌC CHẬM MƯỢT): Con dâu giữ thái độ cực kỳ điềm tĩnh, mỉm cười tự tin nhẹ nhàng nhưng sắc bén, tung ra SỰ THẬT / BẰNG CHỨNG CHẤN ĐỘNG lật ngược 180 độ thế cờ (máy quay zoom quang học cực chậm, đều tốc độ vào cận mặt Con dâu).',
+    '    - Cảnh 5 (index 4, shotType: "zoom_out_1_to_3" — ĐÒN CHỐT HẠ + ZOOM LÙI ÊM RA MẸ CHỒNG CỨNG HỌNG): BẮT BUỘC VẪN LÀ CON DÂU NÓI nối liền mạch từ giây 0s chốt dứt khoát nguyên tắc sòng phẳng; máy quay lùi quang học cực êm ra đủ 3 người để lộ Mẹ chồng mắt mở to sững sờ há hốc mồm và Chồng bàng hoàng nhìn mẹ.',
+    '    - Cảnh 6 (index 5, shotType: "wide_3" — QUAY XE 180 ĐỘ HẢ HÊ): Mẹ chồng lập tức xuống giọng cười gượng quay xe chữa cháy cực duyên; Con dâu mỉm cười nhẹ nhàng đầy thâm thúy.'
+  ];
+}
+
 // Produces: title, characters, baseImagePrompt, and scenes.
-async function generateDramaScript({ topic, channelType = 'drama' }) {
+async function generateDramaScript({ topic, channelType = 'drama', forceZoomMode = null, forceProverbs = null }) {
   const inputTopic = String(topic || '').trim();
+  const rolledStyle = channelType === 'sumo'
+    ? null
+    : rollDramaCreativeStyle({ forceZoomMode, forceProverbs });
   
   let systemPrompt = '';
   let userPrompts = [];
@@ -143,58 +234,80 @@ async function generateDramaScript({ topic, channelType = 'drama' }) {
       '- KHUNG HÌNH ĐƠN (Single Shot Only): Toàn bộ imagePrompt và endImagePrompt chỉ mô tả một bức ảnh đơn lẻ duy nhất (single unified camera shot, full bleed 9:16). Tuyệt đối KHÔNG viết prompt dạng chuỗi khung hình, không phân chia frame (no split screen, no collage, no panels, no triptych, no sequence).'
     ];
   } else {
+    const { zoomPreset, useProverbs } = rolledStyle;
     const themePrompt = inputTopic 
-      ? `Hãy sáng tạo một kịch bản phim hoạt hình 3D CGI drama gia đình Việt Nam ("Mẹ chồng nàng dâu") về chủ đề cụ thể: "${inputTopic}".`
-      : 'Hãy tự sáng tạo ra một chủ đề phim hoạt hình 3D CGI drama gia đình Việt Nam ("Mẹ chồng nàng dâu") ngẫu nhiên bất kỳ (chuyện bếp núc, chi tiêu gia đình, lối sống truyền thống vs hiện đại, mẹ chồng thử lòng nàng dâu, chăm sóc gia đình...) thật cuốn hút, kịch tính đời thường và viết kịch bản dựa trên chủ đề tự nghĩ đó.';
+      ? `Hãy sáng tạo một kịch bản phim hoạt hình 3D CGI drama gia đình Việt Nam ("Mẹ chồng nàng dâu") THẬT SỰ KỊCH TÍNH, SẮC SẢO VÀ LẬT KÈO HẢ HÊ về chủ đề cụ thể: "${inputTopic}".`
+      : 'Hãy tự sáng tạo ra một chủ đề phim hoạt hình 3D CGI drama gia đình Việt Nam ("Mẹ chồng nàng dâu") ngẫu nhiên bất kỳ thật cuốn hút kiểu phim giờ vàng VTV (ví dụ: chuyện lương thưởng/chi tiêu gia đình, sổ đỏ/nhà cửa, cỗ bàn/bếp núc, so sánh con dâu với con nhà người ta, chăm sóc bố mẹ chồng, thử lòng nàng dâu...) với màn lật kèo cực hả hê và viết kịch bản dựa trên chủ đề đó.';
 
-    systemPrompt = 'Bạn là biên kịch kiêm đạo diễn phim hoạt hình 3D CGI ngắn chủ đề tình huống gia đình Việt Nam ("Mẹ chồng nàng dâu") dạng dọc (9:16). '
-      + 'Toàn bộ hình ảnh và chuyển động BẮT BUỘC ở phong cách hoạt hình 3D CGI (3D animated CGI movie style, stylized 3D cartoon characters with expressive faces and big emotional eyes, tuyệt đối KHÔNG phải người thật / NOT photorealistic, NOT live-action, và KHÔNG dùng từ khóa thương hiệu "Pixar" hay "Disney"). '
+    const proverbInstructions = useProverbs
+      ? [
+          '- PHONG CÁCH LỜI THOẠI BÀ MẸ CHỒNG TẬP NÀY — CÓ LỒNG GHÉP THÀNH NGỮ / TỤC NGỮ VIỆT NAM (TỰ NHIÊN, ĐÚNG NGỮ CẢNH):',
+          '  * Trong tập này, Mẹ chồng có chất thâm thúy truyền thống: hãy lồng ghép thật tự nhiên, duyên dáng 1 đến 2 câu thành ngữ, tục ngữ hoặc ca dao Việt Nam vào lời thoại của Mẹ chồng (chọn đúng ngữ cảnh câu chuyện, KHÔNG nhồi nhét gượng gạo và KHÔNG lặp đi lặp lại cùng 1 câu).',
+          '  * Gợi ý đa dạng tùy tình huống (tự chọn câu hợp nhất với chủ đề):',
+          '    - Lúc ra oai / áp đặt: "Nhập gia tùy tục", "Lấy chồng phải theo nhà chồng", "Của chồng công vợ", "Máu chảy ruột mềm", "Khéo ăn thì no, khéo co thì ấm", "Ăn cây nào rào cây ấy".',
+          '    - Lúc móc mỉa / bắt bẻ: "Bằng mặt không bằng lòng", "Khác máu tanh lòng", "Mật ngọt chết ruồi", "Đứng núi này trông núi nọ", "Ăn cơm nhà vác tù và hàng tổng", "Cái nết đánh chết cái đẹp".',
+          '    - Lúc quay xe chữa cháy hài hước ở Cảnh 6: "Một giọt máu đào hơn ao nước lã", "Dâu hiền hơn con gái", "Một điều nhịn chín điều lành", "Thuận vợ thuận chồng tát biển Đông cũng cạn", "Gừng càng già càng cay", "Lửa thử vàng, gian nan thử sức".'
+        ]
+      : [
+          '- PHONG CÁCH LỜI THOẠI BÀ MẸ CHỒNG TẬP NÀY — ĐỜI THƯỜNG HIỆN ĐẠI SẮC SẢO (KHÔNG DÙNG THÀNH NGỮ / TỤC NGỮ):',
+          '  * Trong tập này, Mẹ chồng nói 100% khẩu ngữ đời thường hiện đại, bắt bẻ sắc bén và châm biếm tự nhiên kiểu phim truyền hình giờ vàng VTV.',
+          '  * TUYỆT ĐỐI KHÔNG chèn thành ngữ, tục ngữ hay ca dao (như "Nhập gia tùy tục", "Khác máu tanh lòng", "Một giọt máu đào...", "Dâu hiền hơn con gái...") để các tập phim đa dạng phong cách tự nhiên, không bị lặp motif.'
+        ];
+
+    const zoomArcInstructions = buildDramaZoomArcInstructions(zoomPreset);
+
+    systemPrompt = 'Bạn là biên kịch triệu view kiêm đạo diễn phim hoạt hình 3D CGI ngắn dạng dọc (9:16) chủ đề "Mẹ chồng nàng dâu" kịch tính, sắc sảo, lật kèo cực hả hê kiểu phim giờ vàng VTV Việt Nam. '
+      + 'Toàn bộ hình ảnh và chuyển động BẮT BUỘC ở phong cách hoạt hình 3D CGI ấm áp tự nhiên (3D animated CGI movie style, stylized 3D cartoon characters with expressive faces and big emotional eyes, tuyệt đối KHÔNG phải người thật / NOT photorealistic, NOT live-action, và KHÔNG dùng từ khóa thương hiệu "Pixar" hay "Disney"). '
       + 'Tuân thủ chính xác schema JSON được yêu cầu, không xuất thêm gì khác.';
 
     userPrompts = [
       themePrompt,
-      'Kịch bản phải cuốn hút, giữ trọn vẹn chất kịch tính đời thường, đối đáp sắc sảo và thú vị xoay quanh mối quan hệ Mẹ chồng kỹ tính - Nàng dâu hiện đại - Chồng đứng giữa dàn xếp.',
+      'Kịch bản phải mở đầu bằng tình huống gây ức chế ngay từ giây đầu tiên, đối đáp sắc sảo đời thường kiểu VTV, đẩy mâu thuẫn rõ nét rồi Con dâu điềm tĩnh tung sự thật/bằng chứng lật kèo 180 độ cực hả hê khiến Mẹ chồng cứng họng phải quay xe chữa cháy hài hước.',
+      ...proverbInstructions,
+      ...zoomArcInstructions,
       '- QUY TẮC SỐNG CÒN ĐỂ VƯỢT 100% KIỂM DUYỆT AN TOÀN CỦA GOOGLE VEO 3.1 (POLICY-SAFE DRAMA RULES):',
       '  1. Tuyệt đối KHÔNG dùng từ khóa thương hiệu "Pixar" hoặc "Disney" trong bất kỳ trường tiếng Anh nào (thay toàn bộ bằng "3D animated CGI movie style" hoặc "stylized 3D cartoon").',
-      '  2. Trong các prompt tiếng Anh (baseImagePrompt, imagePrompt, endImagePrompt, videoPrompt), TUYỆT ĐỐI KHÔNG dùng các từ mô tả bạo lực, la hét, khóc lóc hoặc đau khổ tiêu cực dễ bị bộ lọc Google chặn như: crying, tears, tearful, sobbing, weeping, quivering lip, trembling, distressed, scolding, yelling, shouting, screaming, angry, angrily, furious, hostile, cruel, humiliated, suffering, abuse, harsh, sternly, coldly, stiffly, glaring, sad, upset, tense, nervously.',
-      '  3. Thay vào đó, hãy diễn tả sự kịch tính qua NGÔN NGỮ DIỄN XUẤT ĐIỆN ẢNH TINH TẾ (expressive cinematic acting): ví dụ Mẹ chồng có "serious composed expression, raised eyebrows, looking closely with a discerning culinary eye, speaking in a firm traditional tone, crossing arms thoughtfully"; Con dâu có "surprised expression, polite awkward smile, attentive posture, clasping hands respectfully, speaking softly and earnestly"; Chồng có "warm mediating gesture, earnest reassuring expression".',
-      '  4. Trong lời thoại tiếng Việt (dialogue), giữ nguyên sự sắc sảo, bắt bẻ khéo léo chuẩn vị mẹ chồng - nàng dâu Việt Nam (về món ăn mặn nhạt, cách chi tiêu, nếp sinh hoạt...), nhưng TUYỆT ĐỐI KHÔNG dùng các từ ngữ mắng nhiếc nặng nề, xúc phạm hay bi lụy dễ bị bộ lọc âm thanh chặn (KHÔNG dùng: "chê bai", "vô dụng", "ăn bám", "khóc", "nước mắt", "tủi thân", "hành hạ", "cay nghiệt", "chấp nhặt", "tội nghiệp", "đàn bà con gái mà...", "mệt trong người lắm rồi", "cút", "nhục"). Hãy dùng lời thoại tự nhiên, đời thường, đối đáp thông minh và giàu cảm xúc.',
+      '  2. Trong các prompt tiếng Anh (baseImagePrompt, imagePrompt, endImagePrompt, videoPrompt), TUYỆT ĐỐI KHÔNG dùng các từ mô tả bạo lực, la hét, khóc lóc hoặc đau khổ tiêu cực dễ bị bộ lọc chặn như: crying, tears, tearful, sobbing, weeping, quivering lip, trembling, distressed, scolding, yelling, shouting, screaming, angry, angrily, furious, hostile, cruel, humiliated, suffering, abuse, harsh, sternly, coldly, stiffly, glaring, sad, upset, tense, nervously, slap, hit, fight, violence, kill, die, hate.',
+      '  3. Diễn tả sự kịch tính sắc sảo qua NGÔN NGỮ DIỄN XUẤT ĐIỆN ẢNH AN TOÀN:',
+      '     - Mẹ chồng bề trên: "composed smug smile, raised eyebrow, confident traditional posture, pointing gently to emphasize her point, firm assertive tone".',
+      '     - Mẹ chồng bất ngờ cứng họng: "wide surprised eyes, mouth open in speechless astonishment, awkwardly flustered polite smile".',
+      '     - Chồng lúng túng: "hesitant apologetic expression, glancing politely aside, earnest mediating hand gesture".',
+      '     - Con dâu bản lĩnh lật kèo: "calm poised composure, confident knowing half-smile, clear steady gaze, speaking calmly and firmly".',
+      '  4. Trong lời thoại tiếng Việt (dialogue), giữ trọn sự sắc sảo, móc mỉa thông minh đúng chất mẹ chồng - nàng dâu Việt Nam, nhưng TUYỆT ĐỐI KHÔNG dùng các từ ngữ mắng nhiếc thô tục hay bi lụy dễ bị bộ lọc âm thanh chặn (KHÔNG dùng: "chê bai", "vô dụng", "ăn bám", "khóc", "nước mắt", "tủi thân", "hành hạ", "cay nghiệt", "chấp nhặt", "tội nghiệp", "đàn bà con gái mà...", "mệt trong người lắm rồi", "cút", "nhục", "mất dạy").',
+      '- QUY TẮC ZOOM QUANG HỌC SẠCH NHƯ CŨ (CHỐNG VỆT SỌC, GIẬT HÌNH & NHẠC HIỆU ỨNG LẠ):',
+      '  * Khi tập có cảnh `zoom_in_3_to_1` hoặc `zoom_out_1_to_3`: CHỈ dùng chuyển động ống kính quang học cực chậm, mượt, đều tốc độ suốt trọn 8 giây (`gentle slow continuous optical lens zoom over the full 8 seconds`). TUYỆT ĐỐI KHÔNG viết các từ khóa gây hiệu ứng giả, vệt quét chia màn hình hay tiếng nhạc giật như: "dramatic zoom", "snap zoom", "crash zoom", "whip zoom", "dramatic contrast", "dramatic sting", "dramatic pause", "shocking effect", "flash", "wipe", "glitch". Ánh sáng phòng luôn ấm áp tự nhiên hài hòa, chỉ có tiếng thoại Tiếng Việt sạch sẽ.',
       '- QUY TẮC BẮT BUỘC 100% NÓI TIẾNG VIỆT (STRICT VIETNAMESE SPEECH ONLY - NO ENGLISH):',
       '  * Toàn bộ nhân vật trong phim BẮT BUỘC chỉ nói TIẾNG VIỆT 100% (native Vietnamese language). TUYỆT ĐỐI KHÔNG chèn bất kỳ từ tiếng Anh nào vào lời thoại `dialogue`.',
-      '  * Trong trường `videoPrompt` (viết bằng tiếng Anh để mô tả chuyển động), TUYỆT ĐỐI KHÔNG được dịch lời thoại sang tiếng Anh hoặc viết câu thoại bằng tiếng Anh (vì nếu viết câu thoại tiếng Anh trong `videoPrompt`, AI sẽ đọc tiếng Anh!). Thay vào đó, trong `videoPrompt` luôn phải ghi rõ: `speaking in native Vietnamese language only (ABSOLUTELY NO English speech)` kèm trích dẫn nguyên văn câu thoại Tiếng Việt.',
+      '  * Trong trường `videoPrompt` (viết bằng tiếng Anh để mô tả chuyển động), TUYỆT ĐỐI KHÔNG được dịch lời thoại sang tiếng Anh hoặc viết câu thoại bằng tiếng Anh (vì nếu viết câu thoại tiếng Anh trong `videoPrompt`, AI sẽ đọc tiếng Anh!). Thay vào đó, trong `videoPrompt` luôn ghi rõ: `speaking in native Vietnamese language only (ABSOLUTELY NO English speech)` kèm trích dẫn nguyên văn câu thoại Tiếng Việt.',
+      '- QUY TẮC CHỐNG BÓNG THOẠI TRUYỆN TRANH (NO SPEECH BUBBLES IN IMAGES):',
+      '  * Trong `baseImagePrompt`, `imagePrompt` và `endImagePrompt`: TUYỆT ĐỐI KHÔNG trích dẫn lời thoại trong ngoặc kép (NEVER put quoted spoken words inside imagePrompt/endImagePrompt!) và KHÔNG mô tả bóng thoại hay chữ viết trên khung hình; chỉ mô tả tư thế, ánh mắt, biểu cảm khuôn mặt và khẩu hình đang nói tự nhiên.',
       'Trả về JSON đúng dạng, không markdown, không chú thích, đúng hình dạng sau:',
       '{"title":"...","characters":[{"name":"...","age":"...","role":"...","description":"..."}],"baseImagePrompt":"...","scenes":[{"title":"...","description":"...","shotType":"...","imagePrompt":"...","endImagePrompt":"...","videoPrompt":"...","dialogue":[{"speaker":"...","text":"..."}]}]}',
-      '- title: tiêu đề kịch bản, ngắn gọn, gây tò mò (tiếng Việt).',
-      '- characters: BẮT BUỘC đúng 3 nhân vật gồm: 1) Mẹ chồng (role: "mẹ chồng", phụ nữ lớn tuổi 55-62 tuổi), 2) Con dâu (role: "con dâu", cô gái trẻ 25-27 tuổi, đặt tên thuần nữ như Mai, Lan, Linh, Thảo, Hương), và 3) Chồng (role: "chồng", nam 28-30 tuổi). Trường description viết bằng TIẾNG ANH mô tả rõ nhân vật hoạt hình 3D CGI kèm giới tính, độ tuổi, kiểu tóc và trang phục cố định (vd: "3D animated CGI elderly Vietnamese mother-in-law woman, 60yo female, hair in a neat bun, wearing a dark green traditional blouse", "3D animated CGI young Vietnamese daughter-in-law woman, 26yo pretty female with long black ponytail, wearing a pastel pink blouse and skirt", "3D animated CGI young Vietnamese husband man, 29yo male with short hair, wearing a light blue polo shirt").',
-      '- baseImagePrompt: prompt tiếng Anh mô tả bối cảnh ngôi nhà Việt Nam theo phong cách hoạt hình 3D CGI (bắt đầu bằng: "3D animated CGI movie style, vertical 9:16: A cozy modern Vietnamese living room and dining area, stylized 3D CGI interior, warm cinematic lighting..."). TUYỆT ĐỐI KHÔNG dùng từ "photorealistic", "realistic textures", "Pixar" hay "Disney".',
-      `- scenes: đúng ${MAX_SCENES} cảnh. Mỗi cảnh có title, description, shotType, imagePrompt (prompt tiếng Anh vẽ ảnh 3D CGI cho khung hình BẮT ĐẦU của cảnh), endImagePrompt (prompt tiếng Anh vẽ ảnh 3D CGI cho khung hình KẾT THÚC sau 8s thoại), videoPrompt (prompt tiếng Anh cho clip hoạt hình 3D CGI 8 giây nối từ start frame sang end frame), và dialogue (mảng thoại tiếng Việt 100%).`,
-      '- YÊU CẦU ĐẶC BIỆT VỀ NHỊP GÓC MÁY — LINH HOẠT 0, 1 HOẶC 2 LẦN ZOOM TÙY KỊCH BẢN (FLEXIBLE CINEMATIC ZOOM RHYTHM):',
-      '  * Tùy vào mức độ kịch tính của câu chuyện, bạn ĐƯỢC QUYỀN TỰ CHỌN 1 trong 3 nhịp góc máy sau cho 6 cảnh (KHÔNG rập khuôn 1 kiểu duy nhất):',
-      '    - Kiểu A — KHÔNG ZOOM (0 lần zoom): Cả 6 cảnh đều `shotType: "wide_3"` (toàn cảnh khóa tĩnh) — phù hợp với kịch bản đối đáp đời thường nhẹ nhàng, hài hước duyên dáng hoặc tình cảm ấm áp.',
-      '    - Kiểu B — ZOOM 1 LẦN NGAY CAO TRÀO (khuyên dùng cho đa số tập): Chọn đúng 1 cặp cảnh liên tiếp làm cao trào (`Cảnh 3 -> 4` hoặc `Cảnh 4 -> 5`) để đặt `zoom_in_3_to_1` rồi ngay sau đó `zoom_out_1_to_3`; các cảnh còn lại giữ `wide_3` khóa tĩnh. Ví dụ: `[wide_3, wide_3, wide_3, zoom_in_3_to_1, zoom_out_1_to_3, wide_3]` hoặc `[wide_3, wide_3, zoom_in_3_to_1, zoom_out_1_to_3, wide_3, wide_3]`.',
-      '    - Kiểu C — ZOOM 2 LẦN (cho kịch bản đối đáp kịch tính có 2 cao trào rõ rệt): `[wide_3, zoom_in_3_to_1, zoom_out_1_to_3, zoom_in_3_to_1, zoom_out_1_to_3, wide_3]`.',
-      '  * QUY TẮC BẮT BUỘC KHI DÙNG CÁC LOẠI `shotType` (để 100% không bị lỗi nhảy nhân vật hay lệch bối cảnh):',
-      '    1. Cảnh 1 (index 0) và Cảnh 6 (index 5) BẮT BUỘC LUÔN LÀ `shotType: "wide_3"` (mở đầu và kết thúc đủ 3 người trên góc toàn cảnh tĩnh).',
-      '    2. Mọi cảnh `wide_3`: Góc máy TOÀN CẢNH / TRUNG CẢNH RỘNG khóa tĩnh thấy đủ 3 người tách biệt rõ ràng theo chiều ngang (Trái / Giữa / Phải có khoảng thở rõ giữa đầu & vai, KHÔNG chồng lấp), tuyệt đối KHÔNG đổi góc máy hay dịch chuyển bàn ghế/đồ ăn.',
-      '    3. Mọi cảnh `zoom_in_3_to_1` (chỉ đặt ở Cảnh 2, 3 hoặc 4) BẮT BUỘC phải có cảnh liền sau là `zoom_out_1_to_3` (đi theo cặp, không bao giờ zoom vào mà bỏ lửng):',
-      '       - `endImagePrompt`: Máy quay ZOOM QUANG HỌC CHẶT VÀO CẬN MẶT TỪ XƯƠNG QUAI XANH / VAI TRỞ LÊN (`tight head-and-shoulders close-up portrait`, đầu & 2 vai của ĐÚNG nhân vật đang nói chiếm 65-75% chiều rộng khung 9:16; TUYỆT ĐỐI KHÔNG lấy rộng xuống eo, đùi, tay ghế, mặt bàn hay khoảng trống 2 bên để 2 nhân vật kia tự nhiên nằm hẳn ngoài mép khung hình). Giữ nguyên hướng mặt & mảng tường/rèm ngay sau đầu họ, KHÔNG lật phòng.',
-      '       - `videoPrompt`: Máy quay zoom quang học mượt, đều tốc độ thẳng vào cận mặt người đang nói; CHỈ mô tả biểu cảm và khẩu hình Tiếng Việt của người nói, ghi rõ 2 nhân vật còn lại ngồi/đứng YÊN TĨNH hoàn toàn tại chỗ cũ (KHÔNG viết hành động đứng dậy, đi lại, khoanh tay hay vung tay cho 2 người kia) để họ trượt mượt ra 2 mép khung hình.',
-      '    4. Mọi cảnh `zoom_out_1_to_3` (luôn đứng ngay sau một cảnh `zoom_in_3_to_1`):',
-      '       - QUY TẮC VÀNG KHỚP MÔI & CHỐNG NHẢY HÌNH: Người nói của cảnh `zoom_out_1_to_3` BẮT BUỘC LÀ CÙNG NHÂN VẬT đang ở trong khung cận mặt ở cuối cảnh `zoom_in_3_to_1` liền trước (nói tiếp lời chốt/giải thích nối liền mạch!). Nhờ vậy từ giây 0s mặt người nói đã ở chính giữa màn hình khớp môi 100%, máy quay có trọn 8 giây lùi cực chậm cực êm về lại toàn cảnh 3 người.',
-      '       - `endImagePrompt`: Lùi thẳng về ĐÚNG 100% khung hình toàn cảnh 3 người & bố cục phòng/bàn ghế/đồ vật ban đầu — 2 nhân vật còn lại ngồi/đứng YÊN tại đúng chỗ cũ với biểu cảm lắng nghe/mềm dịu (KHÔNG ai bước vào khung hình, KHÔNG cầm thêm tách trà/ấm trà mới).',
-      '       - `videoPrompt`: Máy quay lùi quang học cực chậm và đều tốc độ từ cận mặt người đang nói ra toàn cảnh 3 người; 2 người kia hiện dần từ 2 mép trong tư thế đã ngồi/đứng yên lặng lắng nghe (KHÔNG bước vào, KHÔNG nhảy hình, KHÔNG thêm/bớt vật dụng trên bàn).',
+      '- title: tiêu đề kịch bản, ngắn gọn, giật tít gây tò mò (tiếng Việt).',
+      '- characters: BẮT BUỘC đúng 3 nhân vật gồm: 1) Mẹ chồng (role: "mẹ chồng", phụ nữ lớn tuổi 55-62 tuổi), 2) Con dâu (role: "con dâu", cô gái trẻ 25-27 tuổi, đặt tên thuần nữ như Mai, Lan, Linh, Thảo, Hương, Hà, Trang), và 3) Chồng (role: "chồng", nam 28-30 tuổi). Trường description viết bằng TIẾNG ANH mô tả rõ nhân vật hoạt hình 3D CGI kèm giới tính, độ tuổi, kiểu tóc và trang phục cố định (vd: "3D animated CGI elderly Vietnamese mother-in-law woman, 60yo female, hair in a neat bun, wearing a dark green traditional blouse", "3D animated CGI young Vietnamese daughter-in-law woman, 26yo pretty female with long black ponytail, wearing a pastel pink blouse and skirt", "3D animated CGI young Vietnamese husband man, 29yo male with short hair, wearing a light blue polo shirt").',
+      '- baseImagePrompt: prompt tiếng Anh mô tả bối cảnh ngôi nhà Việt Nam theo phong cách hoạt hình 3D CGI (bắt đầu bằng: "3D animated CGI movie style, vertical 9:16: A cozy modern Vietnamese living room and dining area, stylized 3D CGI interior, warm cozy natural afternoon lighting, soft balanced indoor illumination..."). TUYỆT ĐỐI KHÔNG dùng từ "dramatic contrast", "high contrast", "photorealistic", "realistic textures", "Pixar" hay "Disney".',
+      `- scenes: đúng ${MAX_SCENES} cảnh. Mỗi cảnh có title, description, shotType (đúng 100% theo mảng shotType bắt buộc của tập này), imagePrompt (prompt tiếng Anh vẽ ảnh 3D CGI khung BẮT ĐẦU, KHÔNG chứa lời thoại trong ngoặc kép), endImagePrompt (prompt tiếng Anh vẽ ảnh 3D CGI khung KẾT THÚC sau 8s, KHÔNG chứa lời thoại trong ngoặc kép), videoPrompt (prompt tiếng Anh cho clip 8 giây nối từ start frame sang end frame), và dialogue (mảng thoại tiếng Việt 100%).`,
+      '- QUY TẮC KỸ THUẬT KHI VIẾT CÁC LOẠI `shotType` (để 100% không nhảy nhân vật hay lệch bối cảnh):',
+      '  1. Mọi cảnh `wide_3`: Góc máy TOÀN CẢNH / TRUNG CẢNH RỘNG khóa tĩnh thấy đủ 3 người tách biệt rõ ràng theo chiều ngang (Trái / Giữa / Phải có khoảng thở rõ giữa đầu & vai, KHÔNG chồng lấp), tuyệt đối KHÔNG đổi góc máy hay dịch chuyển bàn ghế/đồ ăn.',
+      '  2. Mọi cảnh `zoom_in_3_to_1` (luôn đi cặp với `zoom_out_1_to_3` ngay sau):',
+      '     - `endImagePrompt`: Máy quay ZOOM QUANG HỌC CHẶT VÀO CẬN MẶT TỪ XƯƠNG QUAI XANH / VAI TRỞ LÊN (`tight head-and-shoulders close-up portrait`, đầu & 2 vai của ĐÚNG nhân vật đang nói chiếm 65-75% chiều rộng khung 9:16; TUYỆT ĐỐI KHÔNG lấy rộng xuống eo, đùi, tay ghế, mặt bàn hay khoảng trống 2 bên để 2 nhân vật kia tự nhiên nằm hẳn ngoài mép khung hình). Giữ nguyên hướng mặt & mảng tường/rèm ngay sau đầu họ, KHÔNG lật phòng.',
+      '     - `videoPrompt`: Máy quay zoom quang học cực chậm, mượt, đều tốc độ thẳng vào cận mặt người đang nói; CHỈ mô tả biểu cảm và khẩu hình Tiếng Việt của người nói, ghi rõ 2 nhân vật còn lại ngồi/đứng YÊN TĨNH hoàn toàn tại chỗ cũ (KHÔNG viết hành động đứng dậy, đi lại, khoanh tay hay vung tay cho 2 người kia) để họ trượt mượt ra 2 mép khung hình.',
+      '  3. Mọi cảnh `zoom_out_1_to_3` (luôn đứng ngay sau một cảnh `zoom_in_3_to_1`):',
+      '     - QUY TẮC VÀNG KHỚP MÔI & CHỐNG NHẢY HÌNH: Người nói của cảnh `zoom_out_1_to_3` BẮT BUỘC LÀ CÙNG NHÂN VẬT đang ở trong khung cận mặt ở cuối cảnh `zoom_in_3_to_1` liền trước (nói tiếp lời chốt/giải thích nối liền mạch từ giây 0s!).',
+      '     - `endImagePrompt`: Lùi thẳng về ĐÚNG 100% khung hình toàn cảnh 3 người & bố cục phòng/bàn ghế/đồ vật ban đầu — 2 nhân vật còn lại ngồi/đứng YÊN tại đúng chỗ cũ với biểu cảm sững sờ/lắng nghe (KHÔNG ai bước vào khung hình, KHÔNG cầm thêm tách trà/ấm trà mới).',
+      '     - `videoPrompt`: Máy quay lùi quang học cực chậm và đều tốc độ từ cận mặt người đang nói ra toàn cảnh 3 người; 2 người kia hiện dần từ 2 mép trong tư thế đã ngồi/đứng yên (KHÔNG bước vào, KHÔNG nhảy hình, KHÔNG thêm/bớt vật dụng trên bàn).',
       '- YÊU CẦU RÕ RÀNG VỀ GIỚI TÍNH & VAI TRÒ NHÂN VẬT KHI VIẾT PROMPT TIẾNG ANH:',
-      '  * Khi viết imagePrompt, endImagePrompt và videoPrompt bằng tiếng Anh, TUYỆT ĐỐI KHÔNG chỉ viết tên riêng tiếng Việt (vì AI tạo ảnh sẽ nhầm giới tính con dâu thành đàn ông). BẮT BUỘC mỗi lần nhắc tên nhân vật phải ghi kèm cụm mô tả giới tính + vai trò + trang phục bằng tiếng Anh, ví dụ: "the elderly mother-in-law woman Bà Lan (60yo female in green blouse)", "the young daughter-in-law woman Mai (26yo young woman with long hair in pastel pink blouse)", "the young husband man Huy (29yo man in blue polo shirt)".',
+      '  * Khi viết imagePrompt, endImagePrompt và videoPrompt bằng tiếng Anh, TUYỆT ĐỐI KHÔNG chỉ viết tên riêng tiếng Việt (vì AI tạo ảnh có thể nhầm giới tính con dâu thành đàn ông). BẮT BUỘC mỗi lần nhắc tên nhân vật phải ghi kèm cụm mô tả giới tính + vai trò + trang phục bằng tiếng Anh, ví dụ: "the elderly mother-in-law woman Bà Lan (60yo female in green blouse)", "the young daughter-in-law woman Mai (26yo young woman with long hair in pastel pink blouse)", "the young husband man Huy (29yo man in blue polo shirt)".',
       '- YÊU CẦU QUAN TRỌNG VỀ THOẠI (DIALOGUE):',
-      '  * Bắt buộc cảnh nào cũng phải có thoại 100% bằng Tiếng Việt. Mảng dialogue của mỗi cảnh chỉ được phép chứa đúng 1 câu thoại duy nhất của 1 nhân vật (cả 3 nhân vật Mẹ chồng, Con dâu và Chồng đều phải có lượt thoại tự nhiên xuyên suốt 6 cảnh; riêng nếu có cặp `zoom_in_3_to_1` -> `zoom_out_1_to_3` thì 2 cảnh trong cặp đó dùng cùng 1 người nói để khớp môi từ giây 0s).',
-      '  * Mỗi câu thoại phải đủ dài để đọc/nói chậm rãi trong khoảng 7 đến 8 giây (độ dài kịch bản thoại khoảng 25-35 từ tiếng Việt), diễn đạt sâu sắc, kịch tính đời thường, tuyệt đối không có từ tiếng Anh nào.',
+      '  * Bắt buộc cảnh nào cũng phải có thoại 100% bằng Tiếng Việt. Mảng dialogue của mỗi cảnh chỉ được phép chứa đúng 1 câu thoại duy nhất của 1 nhân vật (cả 3 nhân vật Mẹ chồng, Con dâu và Chồng đều phải có lượt thoại tự nhiên xuyên suốt 6 cảnh; mọi cặp `zoom_in_3_to_1` -> `zoom_out_1_to_3` BẮT BUỘC dùng CÙNG 1 người nói để khớp môi từ giây 0s).',
+      '  * Mỗi câu thoại dài khoảng 24-34 từ tiếng Việt để đọc rõ ràng, sắc sảo, khớp trọn 7 đến 8 giây, tuyệt đối không có từ tiếng Anh nào.',
       'YÊU CẦU QUAN TRỌNG VỀ BỐ CỤC ĐIỆN ẢNH & TƯ THẾ NHÂN VẬT (CINEMATIC STAGING & NATURAL POSING):',
       '- TUYỆT ĐỐI KHÔNG ĐỂ CÁC NHÂN VẬT ĐỨNG DÀN HÀNG NGANG CỨNG NHẮC VÀ TUYỆT ĐỐI KHÔNG ĐỂ ĐẦU/VAI NHÂN VẬT CHỒNG LẤP NHAU.',
       '- PHÂN BỔ VỊ TRÍ RÕ RÀNG CÓ KHOẢNG THỞ NGANG (Clean Horizontal Separation):',
-      '  * Bố trí tự nhiên trong phòng khách/phòng ăn: Mẹ chồng ngồi trên ghế sofa bên TRÁI; Con dâu đứng hoặc ngồi thoải mái ở khu vực GIỮA (cách rõ Mẹ chồng và Chồng để khi zoom cận mặt ở Cảnh 4 hoàn toàn không vướng vai hay tay của 2 người kia); Chồng ngồi trên ghế bành/ghế ăn bên PHẢI.',
+      '  * Bố trí tự nhiên trong phòng khách/phòng ăn: Mẹ chồng ngồi trên ghế sofa bên TRÁI; Con dâu đứng hoặc ngồi thoải mái ở khu vực GIỮA (cách rõ Mẹ chồng và Chồng để khi zoom cận mặt hoàn toàn không vướng vai hay tay của 2 người kia); Chồng ngồi trên ghế bành/ghế ăn bên PHẢI.',
       '  * Tạo chiều sâu khung hình (Layering & Depth) và ngôn ngữ cơ thể hướng về nhau tự nhiên.',
       '- Giữ tính liên tục TUYỆT ĐỐI của bối cảnh, đồ đạc & đạo cụ (STRICT SPATIAL & PROP CONTINUITY — ANTI-DUPLICATE PROPS): Trong TẤT CẢ 6 cảnh, mọi đồ đạc nội thất (bàn ăn/bàn trà, ghế, tủ, cửa sổ, rèm, tranh tường, đèn thả, chậu cây) và mọi vật dụng trên bàn (ấm trà, chén trà, đĩa trái cây, bát, đĩa, nồi) PHẢI ĐỨNG YÊN 100% NẰM TRÊN BÀN TẠI ĐÚNG VỊ TRÍ CŨ. TUYỆT ĐỐI KHÔNG viết hành động cầm/nhấc/rót ấm trà, cầm chén trà, bưng đĩa hay đổi đồ vật trên tay giữa các cảnh (vì AI sẽ làm nhân đôi chén trà hoặc dịch chuyển đồ vật). Nhân vật chỉ diễn xuất bằng biểu cảm khuôn mặt, ánh mắt, gật/lắc đầu và cử chỉ tay không tự nhiên (xòe tay giải thích, đặt tay lên ngực, đan tay lễ phép).',
-      '- TUYỆT ĐỐI KHÔNG ĐƯỢC chứa bất kỳ chữ viết, tên nhân vật hiển thị dưới dạng chữ, nhãn tên, phụ đề hay watermark nào trong toàn bộ baseImagePrompt, imagePrompt, endImagePrompt và videoPrompt (No text, no subtitles, no names as labels, no written words on screen, no overlay text).',
+      '- TUYỆT ĐỐI KHÔNG ĐƯỢC chứa bất kỳ chữ viết, bóng thoại truyện tranh, khung thoại, tên nhân vật hiển thị dưới dạng chữ, nhãn tên, phụ đề hay watermark nào trong toàn bộ baseImagePrompt, imagePrompt, endImagePrompt và videoPrompt (No text, no speech bubbles, no comic balloons, no dialogue boxes, no subtitles, no names as labels, no written words on screen, no overlay text).',
       '- KHUNG HÌNH ĐƠN TRÀN VIỀN 9:16 (Full-bleed Single Shot Only): Toàn bộ imagePrompt và endImagePrompt chỉ mô tả một bức ảnh 3D CGI đơn lẻ duy nhất tràn kín khung dọc 9:16 từ trần nhà xuống sàn nhà (full-bleed vertical 9:16 portrait, no top or bottom blur bars, no letterbox). Tuyệt đối KHÔNG viết prompt dạng chuỗi khung hình, không phân chia frame (no split screen, no collage, no panels, no triptych, no sequence).'
     ];
   }
@@ -214,7 +327,33 @@ async function generateDramaScript({ topic, channelType = 'drama' }) {
   const scenes = Array.isArray(parsed.scenes) ? parsed.scenes.slice(0, MAX_SCENES) : [];
   if (scenes.length < 3) throw new Error('Drama AI must return at least 3 scenes');
 
-  const sanitizedShotTypes = sanitizeDramaShotTypes(scenes, channelType);
+  let sanitizedShotTypes = sanitizeDramaShotTypes(scenes, channelType);
+  if (channelType !== 'sumo' && rolledStyle) {
+    const presetId = rolledStyle.zoomPreset.id;
+    const presetShots = rolledStyle.zoomPreset.shotTypes;
+    if (presetId === 'no_zoom') {
+      // Đảm bảo tập random "không zoom" giữ 100% wide_3 khóa tĩnh
+      sanitizedShotTypes = new Array(scenes.length).fill('wide_3');
+    } else if (scenes.length === MAX_SCENES && !sanitizedShotTypes.includes('zoom_in_3_to_1')) {
+      // Nếu AI quên gắn shotType zoom dù preset có zoom, chỉ phục hồi cặp zoom khi 2 cảnh đó chung người nói để khớp môi 100%
+      const restored = new Array(scenes.length).fill('wide_3');
+      for (let i = 1; i < scenes.length - 2; i++) {
+        if (presetShots[i] === 'zoom_in_3_to_1' && presetShots[i + 1] === 'zoom_out_1_to_3') {
+          const spA = String(scenes[i]?.dialogue?.[0]?.speaker || '').trim().toLowerCase();
+          const spB = String(scenes[i + 1]?.dialogue?.[0]?.speaker || '').trim().toLowerCase();
+          if (spA && spA === spB) {
+            restored[i] = 'zoom_in_3_to_1';
+            restored[i + 1] = 'zoom_out_1_to_3';
+            i++;
+          }
+        }
+      }
+      sanitizedShotTypes = restored;
+    }
+    logger.info(
+      `[Drama] Generated script "${title}" | zoomPreset=${presetId} | actualShots=[${sanitizedShotTypes.join(',')}] | useProverbs=${rolledStyle.useProverbs}`
+    );
+  }
 
   return {
     title,
@@ -1048,6 +1187,36 @@ function sanitizeDialogueForFlow(rawDialogue) {
     .trim();
 }
 
+function stripQuotedDialogueForStillImage(rawText) {
+  return String(rawText || '')
+    // Xóa lời thoại trích dẫn trong ngoặc kép để model vẽ ảnh TUYỆT ĐỐI không sinh bóng thoại truyện tranh
+    .replace(/(?:saying|speaking|exclaiming|replying|declaring|asking|whispering|stating|adding)?\s*[:,]?\s*["“«][^"”»]*[àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ][^"”»]*["”»]/gi, '')
+    .replace(/(?:saying|speaking|exclaiming|replying|declaring|asking|whispering|stating)\s*[:,]?\s*["“«][^"”»]{4,350}["”»]/gi, 'speaking expressively')
+    .replace(/["“«][^"”»]{25,350}["”»]/g, '')
+    .replace(/\b(speech\s+bubbles?|comic\s+balloons?|talk\s+bubbles?|dialogue\s+box(?:es)?|thought\s+bubbles?|caption\s+box(?:es)?)\b/gi, '')
+    .replace(/\s+([.,;!?])/g, '$1')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function sanitizeLightingForWarmNatural(rawText) {
+  return String(rawText || '')
+    .replace(/\b(dramatic\s+contrast|high[- ]contrast|dramatic\s+lighting|dramatic\s+shadows?|moody\s+shadows?)\b/gi, 'warm cozy balanced natural lighting')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function sanitizeVideoMotionForCleanLens(rawText, isZoomScene = false) {
+  let out = String(rawText || '')
+    .replace(/\b(dramatic\s+zoom|snap\s+zoom|crash\s+zoom|whip\s+zoom|sudden\s+zoom|quick\s+zoom)\b/gi, 'gentle steady optical zoom')
+    .replace(/\b(dramatic\s+pauses?|dramatic\s+sting|shocking\s+effect|flash\s+cut|wipe\s+transition|split[- ]screen\s+wipe)\b/gi, 'composed natural moment')
+    .replace(/\b(dramatic\s+contrast|high[- ]contrast|dramatic\s+lighting)\b/gi, 'warm cozy balanced natural lighting');
+  if (isZoomScene) {
+    out = out.replace(/\bdramatic\b/gi, 'composed');
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
 function getCharacterEnglishTag(charObj, index = 0) {
   if (!charObj) return '3D animated CGI character';
   const role = String(charObj.role || '').toLowerCase();
@@ -1139,7 +1308,10 @@ function findSpeakerCharacterTag(characters, speakerName) {
 
 function buildScenePrompt(job, scene, mediaType, sceneIndex = null, options = {}) {
   const MAX_FLOW_PROMPT_CHARS = 3350;
-  const baseImagePrompt = trimPromptText(sanitizeDramaPromptForFlow(job.baseImagePrompt || ''), 420);
+  const baseImagePrompt = trimPromptText(
+    sanitizeLightingForWarmNatural(sanitizeDramaPromptForFlow(job.baseImagePrompt || '')),
+    420
+  );
   const characters = Array.isArray(job.characters) ? job.characters.filter(c => String(c.name || '').trim()) : [];
   const characterManifest = characters.map((c, idx) => getCharacterEnglishTag(c, idx)).join('; ');
   const hasWideAnchor = Boolean(options && options.hasWideAnchor);
@@ -1168,12 +1340,18 @@ function buildScenePrompt(job, scene, mediaType, sceneIndex = null, options = {}
   const isEndImageTask = normalizedType === 'endimage' || normalizedType === 'end_image';
 
   if (isImageTask) {
-    const startAction = trimPromptText(enrichPromptWithCharacterRoles(scene.imagePrompt || scene.description || '', characters), 850);
+    const startAction = trimPromptText(
+      enrichPromptWithCharacterRoles(
+        sanitizeLightingForWarmNatural(stripQuotedDialogueForStillImage(scene.imagePrompt || scene.description || '')),
+        characters
+      ),
+      850
+    );
     if (isZoomOut1To3) {
       parts.push('3D animated CGI movie style, full-bleed vertical 9:16 portrait, TIGHT HEAD-AND-SHOULDERS CLOSE-UP PORTRAIT focused on 1 SINGLE CHARACTER:');
       parts.push(startAction);
       if (baseImagePrompt) parts.push(`Environment: ${baseImagePrompt}`);
-      parts.push('Framing: Tight head-and-shoulders close-up (cropped at collarbone/upper chest, head and shoulders filling 65-75% of frame width) in the cozy Vietnamese room. Expressive 3D CGI cartoon face and big emotional eyes, warm lighting. Stylized 3D CGI film look only, NOT real human photography.');
+      parts.push('Framing: Tight head-and-shoulders close-up (cropped at collarbone/upper chest, head and shoulders filling 65-75% of frame width) in the cozy Vietnamese room. Expressive 3D CGI cartoon face and big emotional eyes, warm balanced natural lighting. Stylized 3D CGI film look only, NOT real human photography.');
     } else {
       parts.push('3D animated CGI movie style, full-bleed vertical 9:16 portrait filling 100% edge-to-edge, expressive 3D cartoon characters:');
       parts.push(startAction);
@@ -1183,12 +1361,15 @@ function buildScenePrompt(job, scene, mediaType, sceneIndex = null, options = {}
       }
       parts.push('Cinematic staging with clean horizontal separation: Position all 3 characters naturally across the room with clear breathing space between heads and shoulders (LEFT: elderly mother-in-law seated on sofa; CENTER: young daughter-in-law cleanly in the middle with NO body overlap; RIGHT: young husband seated on armchair). Keep all teapot, cups, and fruit plate resting neatly on the table (empty expressive hands). No stiff lineup. Stylized 3D CGI film look only, NOT real human photography.');
     }
-    // Anti-split, anti-collage, anti-triptych, anti-letterbox guard
-    parts.push('Single unified full-bleed vertical 9:16 3D animated CGI shot edge-to-edge. ABSOLUTELY NO blur bars, NO letterbox, NO split screen, NO collage, NO multi-panel, NO triptych, NO duplicate characters, NO borders, NO text.');
+    // Anti-split, anti-collage, anti-triptych, anti-letterbox, anti-speech-bubble guard
+    parts.push('Single unified full-bleed vertical 9:16 3D animated CGI shot edge-to-edge. ABSOLUTELY NO blur bars, NO letterbox, NO split screen, NO collage, NO multi-panel, NO triptych, NO duplicate characters, NO borders, NO speech bubbles, NO comic balloons, NO dialogue boxes, NO captions, NO text.');
   } else if (isEndImageTask) {
     const rawEndPrompt = String(scene.endImagePrompt || '').trim() || String(scene.videoPrompt || scene.description || '').trim();
     const cleanedEndAction = trimPromptText(
-      enrichPromptWithCharacterRoles(rawEndPrompt, characters)
+      enrichPromptWithCharacterRoles(
+        sanitizeLightingForWarmNatural(stripQuotedDialogueForStillImage(rawEndPrompt)),
+        characters
+      )
         .replace(/^(3D\s+animated\s+CGI\s+movie\s+style(?:\d+:\d+|[^:])*:\s*)+/i, '')
         .replace(/^(Same\s+exact\s+3D\s+animated\s+CGI(?:\d+:\d+|[^:])*:\s*)+/i, '')
         .replace(/^((A\s+)?(steady\s+|warm\s+|cozy\s+)?(tight\s+)?(head-and-shoulders|medium\s+close-up|medium-full|medium|wide|close-up|locked)\s+(close-up\s+)?(shot|portrait|framing)\s+(of|inside|in|revealing|showing|focused\s+solely\s+on|focused\s+on)\s+)/i, '')
@@ -1217,7 +1398,7 @@ function buildScenePrompt(job, scene, mediaType, sceneIndex = null, options = {}
         `ONLY update facial expressions, eye gaze, and empty-hand/head gestures (ALL tabletop cups, teapot, dishes stay untouched on table): ${cleanedEndAction}`
       );
       parts.push(
-        'Single unified full-bleed vertical 9:16 3D CGI wide shot with 100% locked furniture and untouched table props. NO blur bars, NO letterbox, NO split screen, NO collage, NO borders, NO text.'
+        'Single unified full-bleed vertical 9:16 3D CGI wide shot with 100% locked furniture and untouched table props. NO blur bars, NO letterbox, NO split screen, NO collage, NO borders, NO speech bubbles, NO comic balloons, NO dialogue boxes, NO captions, NO text.'
       );
     } else if (isZoomIn3To1) {
       const targetSubjectClause = firstSpeakerTag
@@ -1231,10 +1412,10 @@ function buildScenePrompt(job, scene, mediaType, sceneIndex = null, options = {}
         'SPATIAL & ORIENTATION LOCK: Keep 100% of this character\'s exact 3D CGI face, hairstyle, outfit, facing direction, and ONLY the narrow strip of background directly behind their head (soft shallow bokeh). NEVER mirror left-to-right, NEVER orbit behind them.'
       );
       parts.push(
-        `ONLY update this 1 character's climactic facial expression, emotional eyes, and mouth posture inside the tight head-and-shoulders crop: ${cleanedEndAction}`
+        `ONLY update this 1 character's expressive facial look, emotional eyes, and mouth posture inside the tight head-and-shoulders crop: ${cleanedEndAction}`
       );
       parts.push(
-        'Single unified full-bleed vertical 9:16 3D CGI tight head-and-shoulders close-up portrait (collarbone up, 65-75% frame width). NO waist/lap/table/armrests, NO blur bars, NO letterbox, NO split screen, NO collage, NO borders, NO text.'
+        'Single unified full-bleed vertical 9:16 3D CGI tight head-and-shoulders close-up portrait (collarbone up, 65-75% frame width). NO waist/lap/table/armrests, NO blur bars, NO letterbox, NO split screen, NO collage, NO borders, NO speech bubbles, NO comic balloons, NO dialogue boxes, NO captions, NO text.'
       );
     } else {
       parts.push(
@@ -1246,17 +1427,21 @@ function buildScenePrompt(job, scene, mediaType, sceneIndex = null, options = {}
         `ONLY update facial expressions, eye gaze, head tilt, and subtle empty-hand gestures: ${cleanedEndAction}`
       );
       parts.push(
-        'Single unified full-bleed vertical 9:16 3D CGI shot matching 100% of locked room composition and untouched table props. NO blur bars, NO letterbox, NO split screen, NO collage, NO borders, NO text.'
+        'Single unified full-bleed vertical 9:16 3D CGI shot matching 100% of locked room composition and untouched table props. NO blur bars, NO letterbox, NO split screen, NO collage, NO borders, NO speech bubbles, NO comic balloons, NO dialogue boxes, NO captions, NO text.'
       );
     }
   } else {
     // Video prompt
-    // Strip any accidental English quoted sentences from videoPrompt so Veo3 never speaks English
+    // Strip any accidental English quoted sentences & dramatic VFX triggers so Veo3 speaks 100% Vietnamese with clean optical lens motion
+    const isZoomScene = isZoomIn3To1 || isZoomOut1To3;
     const cleanedVideoAction = trimPromptText(
-      enrichPromptWithCharacterRoles(scene.videoPrompt || scene.description || '', characters)
-        .replace(/"[^a-zA-Zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]*[a-zA-Z]{3,}[^àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ"]*"/g, '')
-        .trim(),
-      750
+      sanitizeVideoMotionForCleanLens(
+        enrichPromptWithCharacterRoles(scene.videoPrompt || scene.description || '', characters)
+          .replace(/"[^a-zA-Zàáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ]*[a-zA-Z]{3,}[^àáạảãâầấậẩẫăằắặẳẵèéẹẻẽêềếệểễìíịỉĩòóọỏõôồốộổỗơờớợởỡùúụủũưừứựửữỳýỵỷỹđ"]*"/g, '')
+          .trim(),
+        isZoomScene
+      ),
+      700
     );
 
     parts.push('3D animated CGI movie style, vertical 9:16:');
@@ -1274,29 +1459,37 @@ function buildScenePrompt(job, scene, mediaType, sceneIndex = null, options = {}
     if (isZoomOut1To3) {
       parts.push(
         'Camera Movement & Anti-Glitch Character Stability: Pure, silky-smooth, constant-speed optical camera zoom-out (pull-back) over the full 8 seconds, pulling straight back from the tight head-and-shoulders close-up start frame of the speaking character to the exact 3-character wide end frame. ' +
-        'CRITICAL STABILITY & OUTFIT RULE: STRICTLY ONLY THESE 3 CHARACTERS IN THE ROOM (NEVER spawn a 4th person or extra figure). Speaking character stays calmly in their exact spot speaking from 0s to 8s. As lens pulls back, the other 2 family members glide smoothly into view from left and right edges ALREADY calmly seated/standing motionless in their EXACT original places wearing their EXACT SAME OUTFIT COLORS & FACES as the end frame (NEVER change shirt color, NEVER add glasses, NOBODY walks into frame, NOBODY jumps, teleports, or stands up, NO cups/teapots move off table). All furniture and tabletop items 100% stationary. Continuous 8s vertical 9:16 3D CGI clip, no cuts, no split screen.'
+        'CRITICAL STABILITY & OUTFIT RULE: STRICTLY ONLY THESE 3 CHARACTERS IN THE ROOM (NEVER spawn a 4th person or extra figure). Speaking character stays calmly in their exact spot speaking from 0s to 8s. As lens pulls back, the other 2 family members glide smoothly into view from left and right edges ALREADY calmly seated/standing motionless in their EXACT original places wearing their EXACT SAME OUTFIT COLORS & FACES as the end frame (NEVER change shirt color, NEVER add glasses, NOBODY walks into frame, NOBODY jumps, teleports, or stands up, NO cups/teapots move off table). All furniture and tabletop items 100% stationary. Warm cozy balanced room lighting & clean spoken Vietnamese voice only — ZERO split-screen wipe, ZERO vertical transition line, ZERO flash cut, ZERO VFX overlay, ZERO suspense bass sting, NO speech bubbles, NO comic balloons, NO on-screen text.'
       );
     } else if (isZoomIn3To1) {
       parts.push(
         'Camera Movement & Anti-Glitch Character Stability: Pure, silky-smooth, constant-speed optical camera zoom-in (push-in) over the full 8 seconds, pushing straight from the 3-character wide start frame into the tight head-and-shoulders close-up end frame of ONLY the speaking character. ' +
-        'CRITICAL STABILITY RULE: STRICTLY ONLY THESE 3 CHARACTERS IN THE ROOM (NEVER spawn any 4th person, bystander, or extra figure in the background or kitchen). The other 2 non-speaking characters MUST stay completely calm, still, and motionless in their exact starting seated/standing poses from frame 0 (NO standing up, NO walking, NO crossing/uncrossing arms, NO shifting sideways, NO sudden movements) so they smoothly glide off left and right edges as the lens zooms tightly onto the speaker\'s face. Zero morphing, warping, popping, or teleporting; all furniture and tabletop items 100% motionless. Continuous 8s vertical 9:16 3D CGI clip, no cuts, no split screen.'
+        'CRITICAL STABILITY RULE: STRICTLY ONLY THESE 3 CHARACTERS IN THE ROOM (NEVER spawn any 4th person, bystander, or extra figure in the background or kitchen). The other 2 non-speaking characters MUST stay completely calm, still, and motionless in their exact starting seated/standing poses from frame 0 (NO standing up, NO walking, NO crossing/uncrossing arms, NO shifting sideways, NO sudden movements) so they smoothly glide off left and right edges as the lens zooms tightly onto the speaker\'s face. Zero morphing, warping, popping, or teleporting; all furniture and tabletop items 100% motionless. Warm cozy balanced room lighting & clean spoken Vietnamese voice only — ZERO split-screen wipe, ZERO vertical transition line, ZERO flash cut, ZERO VFX overlay, ZERO suspense bass sting, NO speech bubbles, NO comic balloons, NO on-screen text.'
       );
     } else {
       parts.push(
-        'Camera Movement & Stability: 100% LOCKED STATIC TRIPOD CAMERA (zero zoom, zero pan, zero tilt) smoothly transitioning from start frame to end frame over 8s. STRICTLY ONLY THESE 3 CHARACTERS (NO 4th person or background extra). All 3 characters remain strictly in their exact original seats/standing spots with identical outfits; non-speaking characters listen calmly with subtle breathing, blinking, and gentle nods (NO walking, NO sudden jumps). Every tabletop item (teapot, cups, fruit plate, dishes) stays 100% resting motionless on table. Continuous 8s vertical 9:16 3D CGI clip, no cuts, no split screen.'
+        'Camera Movement & Stability: 100% LOCKED STATIC TRIPOD CAMERA (zero zoom, zero pan, zero tilt) smoothly transitioning from start frame to end frame over 8s. STRICTLY ONLY THESE 3 CHARACTERS (NO 4th person or background extra). All 3 characters remain strictly in their exact original seats/standing spots with identical outfits; non-speaking characters listen calmly with subtle breathing, blinking, and gentle nods (NO walking, NO sudden jumps). Every tabletop item (teapot, cups, fruit plate, dishes) stays 100% resting motionless on table. Clean natural room ambience & spoken Vietnamese voice only — ZERO flash cut, ZERO VFX overlay, NO speech bubbles, NO comic balloons, NO on-screen text.'
       );
     }
   }
 
-  // Hard guardrail: ensure total prompt NEVER exceeds Flow's 3500-char limit (keep critical end rules intact)
+  // Hard guardrail: ensure total prompt NEVER exceeds Flow's 3500-char limit (shrink verbose middle parts first so critical tail rules stay 100% intact)
   let joined = sanitizeDramaPromptForFlow(parts.join('\n'));
   if (joined.length > MAX_FLOW_PROMPT_CHARS) {
-    const trimmedParts = parts.map((p, idx) => {
-      if (p.startsWith('Environment:')) return trimPromptText(p, 220);
-      if (idx === 1 && p.length > 450) return trimPromptText(p, 450);
+    let trimmedParts = parts.map((p, idx) => {
+      if (p.startsWith('Environment:')) return trimPromptText(p, 200);
+      if (idx === 1 && p.length > 420) return trimPromptText(p, 420);
       return p;
     });
     joined = sanitizeDramaPromptForFlow(trimmedParts.join('\n'));
+    if (joined.length > MAX_FLOW_PROMPT_CHARS) {
+      trimmedParts = trimmedParts.map((p, idx) => {
+        if (p.startsWith('Characters:') || p.startsWith('Characters visible') || p.startsWith('All 3 characters')) return trimPromptText(p, 300);
+        if (idx === 1 && p.length > 280) return trimPromptText(p, 280);
+        return p;
+      });
+      joined = sanitizeDramaPromptForFlow(trimmedParts.join('\n'));
+    }
     if (joined.length > MAX_FLOW_PROMPT_CHARS) {
       joined = trimPromptText(joined, MAX_FLOW_PROMPT_CHARS);
     }
@@ -1568,6 +1761,7 @@ module.exports = {
   generateDramaScript,
   normalizeDramaScript,
   sanitizeDramaShotTypes,
+  rollDramaCreativeStyle,
   processDramaJob,
   resumeDramaJobs,
   startSceneMedia,
