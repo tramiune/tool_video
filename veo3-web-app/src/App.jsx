@@ -7,6 +7,7 @@ import { auth, googleProvider, db, storage } from './lib/firebase';
 import { supabase } from './lib/supabase';
 import './index.css';
 import BeforeAfterPanel from './BeforeAfterPanel';
+import OnboardingGuidePopup from './OnboardingGuidePopup';
 
 const safeGetLocalStorage = (key, fallback = null) => {
   try { return window.localStorage.getItem(key) || fallback; } catch (e) { return fallback; }
@@ -13032,6 +13033,11 @@ function App() {
         </div>
       )}
       {renderFloatingToolsButton()}
+      <OnboardingGuidePopup
+        userId={user?.uid || user?.id}
+        createdAt={user?.rawUser?.created_at}
+        blocked={Boolean(showPricingModal || activeLightboxMedia)}
+      />
     </div>
   );
 }
