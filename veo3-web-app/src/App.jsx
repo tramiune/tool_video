@@ -618,6 +618,15 @@ const MEO_COMPOSER_TOOLS = [
   },
 ];
 
+const PROMPT_VIDEO_DURATIONS = [
+  { value: 8, label: '8 giây', badge: '1 đoạn', minTierLabel: null },
+  { value: 16, label: '16 giây', badge: '2 đoạn', minTierLabel: 'Gói 199k+' },
+  { value: 24, label: '24 giây', badge: '3 đoạn', minTierLabel: 'Gói 299k+' },
+  { value: 32, label: '32 giây', badge: '4 đoạn', minTierLabel: 'Gói 299k+' },
+  { value: 40, label: '40 giây', badge: '5 đoạn', minTierLabel: 'Gói 299k+' },
+  { value: 48, label: '48 giây', badge: '6 đoạn', minTierLabel: 'Gói 299k+' },
+];
+
 function App() {
   const [activeTab, setActiveTab] = useState(() => safeGetLocalStorage('activeTab') || 'video');
   const [activeComposerToolId, setActiveComposerToolId] = useState('text-to-video');
@@ -663,6 +672,7 @@ function App() {
   const refUploadPromisesRef = useRef(new Map()); // file -> Promise<url>
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [showRatioMenu, setShowRatioMenu] = useState(false);
+  const [showDurationMenu, setShowDurationMenu] = useState(false);
   const [addFileContext, setAddFileContext] = useState('ref'); // 'start' | 'end' | 'ref'
   const [showUserDropdown, setShowUserDropdown] = useState(false);
   const [userTier, setUserTier] = useState('free');
@@ -1413,9 +1423,11 @@ function App() {
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (ratioMenuRef.current && ratioMenuRef.current.contains(e.target)) return;
+      if (durationMenuRef.current && durationMenuRef.current.contains(e.target)) return;
       if (addMenuRef.current && addMenuRef.current.contains(e.target)) return;
       if (userDropdownRef.current && userDropdownRef.current.contains(e.target)) return;
       setShowRatioMenu(false);
+      setShowDurationMenu(false);
       setShowAddMenu(false);
       setShowUserDropdown(false);
     };
@@ -1436,10 +1448,22 @@ function App() {
     hasFullToolAccess ||
     (!isSubExpired &&
       ['premium_169k', 'premium_199k', 'pro_299k', 'vip_399k', 'master_499k', 'drama_500k', 'pro_499k', 'master_899k'].includes(userTier));
+  const hasPro299kAccess =
+    currentUserIsAdmin ||
+    hasFullToolAccess ||
+    (!isSubExpired &&
+      ['pro_299k', 'vip_399k', 'master_499k', 'drama_500k', 'pro_499k', 'master_899k'].includes(userTier));
+  const maxAllowedVideoDuration = hasPro299kAccess ? 48 : hasPrompt199kAccess ? 16 : 8;
   const hasAnyMonthlyAccess =
     currentUserIsAdmin ||
     hasFullToolAccess ||
     (!isSubExpired && Boolean(userTier && userTier !== 'free'));
+
+  useEffect(() => {
+    if (videoDuration > maxAllowedVideoDuration) {
+      setVideoDuration(8);
+    }
+  }, [maxAllowedVideoDuration, videoDuration]);
 
   // States cho tính năng Tạo Prompt AI (Trò chuyện AI & Tách Prompt từ Video mẫu)
   const [promptGenSubTab, setPromptGenSubTab] = useState('chat');
@@ -7357,6 +7381,7 @@ function App() {
   const promptTextareaRef = useRef(null);
   const bottomControlsRef = useRef(null);
   const ratioMenuRef = useRef(null);
+  const durationMenuRef = useRef(null);
   const addMenuRef = useRef(null);
   const userDropdownRef = useRef(null);
 
@@ -7918,6 +7943,14 @@ function App() {
     if (activeTab === 'video') {
       if (usage.videos >= currentLimits.videos) {
         setLimitError({ type: 'video', limit: currentLimits.videos, current: usage.videos });
+        return;
+      }
+      if (videoDuration > maxAllowedVideoDuration) {
+        const reqPkg = videoDuration <= 16 ? 'Gói Premium 199k/tháng' : 'Gói Pro 299k/tháng';
+        const msg = `Video dài ${videoDuration}s yêu cầu từ ${reqPkg} trở lên (gói hiện tại tối đa ${maxAllowedVideoDuration}s).`;
+        showAccessDeniedToast(msg);
+        setPricingModalBanner(msg);
+        setShowPricingModal(true);
         return;
       }
     }
@@ -8666,8 +8699,10 @@ function App() {
                   ) : (
                     <>
                       <div className="spinner" />
-                      <div style={{ fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: '500' }}>
-                        {task.status === 'processing' ? 'Đang xử lý...' : 'Đang chờ...'}
+                      <div style={{ fontSize: '0.82rem', color: 'var(--text-primary)', fontWeight: '600', padding: '0 8px' }}>
+                        {task.status === 'processing'
+                          ? (task.error || (Number(task.durationSeconds) > 8 ? `Đang tạo video ${task.durationSeconds}s...` : 'Đang xử lý...'))
+                          : (Number(task.durationSeconds) > 8 ? `Đang chờ (${task.durationSeconds}s)...` : 'Đang chờ...')}
                       </div>
                       <div style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontStyle: 'italic', maxWidth: '90%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         "{task.prompt}"
@@ -8714,6 +8749,12 @@ function App() {
                     <div className="video-play-overlay" onClick={() => setActiveLightboxMedia({ type: 'video', mediaUrl: task.mediaUrl, prompt: task.prompt })} style={{ cursor: 'zoom-in' }}>
                       <Play size={16} fill="currentColor" style={{ marginLeft: '2px' }} />
                     </div>
+                    {Number(task.durationSeconds) > 8 && (
+                      <div style={{ position: 'absolute', top: '8px', left: '8px', padding: '2px 7px', borderRadius: '999px', background: 'rgba(15, 23, 42, 0.78)', border: '1px solid rgba(56, 189, 248, 0.35)', color: '#e0f2fe', fontSize: '0.68rem', fontWeight: '700', display: 'inline-flex', alignItems: 'center', gap: '3px', pointerEvents: 'none', backdropFilter: 'blur(6px)' }}>
+                        <Clock size={10} />
+                        {task.durationSeconds}s
+                      </div>
+                    )}
                   </>
                 ) : (
                   <img 
@@ -12103,8 +12144,8 @@ function App() {
           />
 
           {/* Row 3: Action Toolbar */}
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginTop: '2px', borderTop: '1px solid rgba(255,255,255,0.03)', paddingTop: '6px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px', marginTop: '2px', borderTop: '1px solid rgba(255,255,255,0.03)', paddingTop: '6px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexShrink: 0 }}>
               <div style={{ position: 'relative', display: 'flex', alignItems: 'center', gap: '6px' }} ref={addMenuRef}>
               {activeTab === 'video' ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '5px', flexShrink: 0 }}>
@@ -12375,7 +12416,7 @@ function App() {
               <button
                 type="button"
                 className={`ratio-chip ${showRatioMenu ? 'active' : ''}`}
-                onClick={() => setShowRatioMenu(prev => !prev)}
+                onClick={() => { setShowDurationMenu(false); setShowRatioMenu(prev => !prev); }}
                 disabled={isSubmitting}
                 title="Chọn tỷ lệ"
                 style={{ width: '28px', height: '28px', padding: '4px' }}
@@ -12421,6 +12462,102 @@ function App() {
                 </div>
               )}
             </div>
+
+            {activeTab === 'video' && (
+              <div style={{ position: 'relative', flexShrink: 0 }} ref={durationMenuRef}>
+                <button
+                  type="button"
+                  className={`ratio-chip ${showDurationMenu || videoDuration > 8 ? 'active' : ''}`}
+                  onClick={() => { setShowRatioMenu(false); setShowAddMenu(false); setShowDurationMenu(prev => !prev); }}
+                  disabled={isSubmitting}
+                  title="Chọn thời lượng video (bội 8s)"
+                  style={{
+                    height: '28px',
+                    padding: '0 8px',
+                    flexDirection: 'row',
+                    gap: '4px',
+                    fontSize: '0.72rem',
+                    fontWeight: '700',
+                    whiteSpace: 'nowrap'
+                  }}
+                >
+                  <Clock size={12} />
+                  <span>{videoDuration}s</span>
+                </button>
+
+                {showDurationMenu && (
+                  <div style={{
+                    position: 'absolute',
+                    bottom: '36px',
+                    right: '0',
+                    width: '224px',
+                    maxWidth: 'calc(100vw - 28px)',
+                    background: 'rgba(20, 20, 25, 0.98)',
+                    backdropFilter: 'blur(16px)',
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    borderRadius: '12px',
+                    padding: '8px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '4px',
+                    boxShadow: '0 12px 40px rgba(0,0,0,0.68)',
+                    zIndex: 110
+                  }}>
+                    <div style={{ padding: '4px 8px 6px', borderBottom: '1px solid rgba(255,255,255,0.06)', marginBottom: '2px' }}>
+                      <div style={{ fontSize: '0.74rem', fontWeight: '700', color: '#f8fafc' }}>Thời lượng video (bội 8s)</div>
+                      <div style={{ fontSize: '0.66rem', color: 'var(--text-secondary)', marginTop: '2px' }}>AI tự chia cảnh & nối liền mạch</div>
+                    </div>
+                    {PROMPT_VIDEO_DURATIONS.map((opt) => {
+                      const isLocked = opt.value > maxAllowedVideoDuration;
+                      const isSelected = videoDuration === opt.value;
+                      return (
+                        <button
+                          key={opt.value}
+                          type="button"
+                          disabled={isSubmitting || isLocked}
+                          onClick={() => {
+                            if (isLocked) return;
+                            setVideoDuration(opt.value);
+                            setShowDurationMenu(false);
+                          }}
+                          title={isLocked ? `Cần ${opt.minTierLabel} để mở khóa` : `Chọn thời lượng ${opt.label}`}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: '8px',
+                            background: isSelected && !isLocked ? 'rgba(59, 130, 246, 0.18)' : 'transparent',
+                            border: isSelected && !isLocked ? '1px solid rgba(59, 130, 246, 0.35)' : '1px solid transparent',
+                            borderRadius: '8px',
+                            padding: '6px 9px',
+                            color: isLocked ? 'rgba(148, 163, 184, 0.7)' : isSelected ? '#60a5fa' : '#e2e8f0',
+                            fontSize: '0.76rem',
+                            fontWeight: '600',
+                            cursor: isLocked ? 'not-allowed' : 'pointer',
+                            opacity: isLocked ? 0.45 : 1,
+                            textAlign: 'left',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
+                            <span>{opt.label}</span>
+                            <span style={{ fontSize: '0.64rem', color: 'var(--text-secondary)', fontWeight: '500' }}>({opt.badge})</span>
+                          </span>
+                          {isLocked ? (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '3px', fontSize: '0.64rem', color: '#fbbf24', fontWeight: '700' }}>
+                              <Lock size={10} />
+                              {opt.minTierLabel}
+                            </span>
+                          ) : isSelected ? (
+                            <Check size={13} />
+                          ) : null}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
             </div>
 
             <button 
@@ -12612,7 +12749,7 @@ function App() {
                 </div>
                 <div style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }} />
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '0.78rem', color: 'var(--text-secondary)', flex: 1 }}>
-                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>✓ 5 Video / ngày</li>
+                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>✓ 5 Video / ngày (tối đa 8s)</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>✓ 10 Ảnh / ngày</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>✓ 5 giọng nói / ngày</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>✓ Hỗ trợ chọn ảnh thư viện</li>
@@ -12658,7 +12795,7 @@ function App() {
                 </div>
                 <div style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }} />
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '0.78rem', color: 'var(--text-secondary)', flex: 1 }}>
-                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fbbf24', fontWeight: '700' }}>✓ Không giới hạn Video</li>
+                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fbbf24', fontWeight: '700' }}>✓ Không giới hạn Video (tối đa 16s)</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fbbf24', fontWeight: '700' }}>✓ Không giới hạn Ảnh</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fbbf24', fontWeight: '700' }}>✓ Không giới hạn Giọng nói</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#38bdf8', fontWeight: '700' }}>✓ Mở khóa Tạo Prompt & Video thành Prompt</li>
@@ -12709,7 +12846,7 @@ function App() {
                 </div>
                 <div style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }} />
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '0.78rem', color: 'var(--text-secondary)', flex: 1 }}>
-                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#34d399', fontWeight: '700' }}>✓ Không giới hạn Video</li>
+                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#34d399', fontWeight: '700' }}>✓ Không giới hạn Video (dài đến 48s)</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#34d399', fontWeight: '700' }}>✓ Không giới hạn Ảnh</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#34d399', fontWeight: '700' }}>✓ Không giới hạn Giọng nói</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fff', fontWeight: '800' }}>✨ Không dính logo (Xóa Watermark 100%)</li>
@@ -12761,7 +12898,7 @@ function App() {
                 </div>
                 <div style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }} />
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '0.78rem', color: 'var(--text-secondary)', flex: 1 }}>
-                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#f472b6', fontWeight: '700' }}>✓ Không giới hạn Video, Ảnh & Giọng nói</li>
+                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#f472b6', fontWeight: '700' }}>✓ Không giới hạn Video (dài đến 48s), Ảnh & Giọng nói</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#34d399', fontWeight: '800' }}>✨ Không dính logo (Xóa Watermark 100%)</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#f472b6', fontWeight: '700' }}>✓ Mở khóa Tạo Prompt, Video thành Prompt, Mẹ chồng nàng dâu, Review đồ ăn, Thời trang...</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fff', fontWeight: '700' }}>✓ Mở hết quyền toàn bộ công cụ VIP</li>

@@ -32,9 +32,10 @@ const { processAutoToolJob, resumeAutoToolJobs, generateProjectIdea, generateCha
 const drama = require('./drama');
 const sumo  = require('./sumo');
 const { UserVideoLimitProvider, PerUserVideoScheduler } = require('./video_scheduler');
-const { generateVideoViaAutoClick, generateImageViaAutoClick } = require('./autoclick_video_service');
+const { generateVideoViaAutoClick, generateImageViaAutoClick, applyWatermarkToFile } = require('./autoclick_video_service');
 const { generateVideoViaSnapGen, generateImageViaSnapGen, getActiveGenerationProvider, setGenerationProvider } = require('./snapgen_service');
 const chromeProfileManager = require('./chrome_profile_manager');
+const promptVideoChain = require('./prompt_video_chain');
 
 process.on("uncaughtException", (err) => { 
   logger.error(`[CRITICAL] Uncaught Exception: ${err.message}`); 
@@ -4846,7 +4847,8 @@ async function rehydrateTasks() {
           if (tasks[taskId]) continue;
           const createdAt = Number(st.created_at) || now;
           const docRef = createSupabaseDocRef(taskId);
-          if (now - createdAt > 30 * 60 * 1000) {
+          const maxRehydrateAgeMs = Number(st.duration_seconds) > 8 ? 45 * 60 * 1000 : 30 * 60 * 1000;
+          if (now - createdAt > maxRehydrateAgeMs) {
             docRef.update({ status: 'failed', error: 'Task expired on server restart' }).catch(() => {});
             continue;
           }
@@ -4866,6 +4868,8 @@ async function rehydrateTasks() {
             endImage: st.end_image,
             referenceImages: st.reference_images || [],
             watermarkText: st.watermark_text,
+            toolType: st.tool_type || null,
+            app: st.app || null,
             createdAt,
             status: 'queued',
             isSupabase: true
@@ -4947,6 +4951,8 @@ function processSupabaseTask(taskData) {
       endImage: taskData.end_image,
       referenceImages: taskData.reference_images || [],
       watermarkText: taskData.watermark_text,
+      toolType: taskData.tool_type || null,
+      app: taskData.app || null,
       createdAt: Number(taskData.created_at) || Date.now(),
       status: 'queued',
       isSupabase: true
@@ -5123,6 +5129,50 @@ async function resolveTaskWatermarkText(task) {
     logger.warn(`[Watermark] Không thể kiểm tra gói của user ${uid}: ${err.message}`);
     return null;
   }
+}
+
+async function resolveUserPromptVideoMaxDuration(task) {
+  if (!task) return 8;
+  const uid = String(task.userId || '').trim();
+  const email = String(task.userEmail || '').toLowerCase();
+  if (email.includes('traderfinn0312')) return 48;
+  if (!uid || uid === 'anonymous') return 8;
+  let bestMax = 8;
+  try {
+    try {
+      const supaSub = await getSupabaseUserSubscription(uid, email);
+      if (supaSub) {
+        if (supaSub.isAdmin || supaSub.hasDramaVideoAccess) {
+          return 48;
+        }
+        const d = promptVideoChain.getMaxPromptVideoDuration(supaSub.tier, Boolean(supaSub.isAdmin));
+        if (d > bestMax) bestMax = d;
+        if (supaSub.hasPromptToolAccess && bestMax < 16) bestMax = 16;
+      }
+    } catch (supaErr) {
+      logger.warn(`[PromptDuration] Supabase check error for ${uid}: ${supaErr.message}`);
+    }
+    try {
+      const userDoc = await db.collection('users').doc(uid).get();
+      if (userDoc.exists) {
+        const data = userDoc.data() || {};
+        const docEmail = String(data.email || '').toLowerCase();
+        const isAdmin = Boolean(data.isAdmin || docEmail.includes('traderfinn0312'));
+        const isExpired = Boolean(data.expiryDate && data.expiryDate < Date.now());
+        if (isAdmin || (!isExpired && data.hasDramaAccess)) {
+          return 48;
+        }
+        const activeTier = isExpired ? 'free' : String(data.tier || 'free');
+        const d = promptVideoChain.getMaxPromptVideoDuration(activeTier, isAdmin);
+        if (d > bestMax) bestMax = d;
+      }
+    } catch (fsErr) {
+      logger.warn(`[PromptDuration] Firestore check error for ${uid}: ${fsErr.message}`);
+    }
+  } catch (err) {
+    logger.warn(`[PromptDuration] Tier check error for ${uid}: ${err.message}`);
+  }
+  return bestMax;
 }
 
 async function runImageTask(taskId) {
@@ -5461,6 +5511,164 @@ async function runVideoTask(taskId) {
     logger.info(`[Video] Dispatching task ${taskId} using provider: [${provider.toUpperCase()}]...`);
     try {
       const watermarkText = await resolveTaskWatermarkText(task);
+      const requestedDur = promptVideoChain.normalizePromptVideoDuration(task.durationSeconds);
+      const isMeoPromptMultiSegment =
+        requestedDur > 8 &&
+        !task.dramaJobId &&
+        !task.dramaScriptId &&
+        !task.autoToolJobId &&
+        !String(task.toolType || '').includes('_child') &&
+        task.app !== 'aquaai' &&
+        !String(task.userId || '').startsWith('aqua_') &&
+        task.userId !== 'aquaai';
+
+      if (isMeoPromptMultiSegment) {
+        const maxAllowedDur = await resolveUserPromptVideoMaxDuration(task);
+        if (requestedDur > maxAllowedDur) {
+          throw new Error(
+            `Thời lượng video ${requestedDur}s chỉ mở từ ${promptVideoChain.requiredPackageLabelForDuration(requestedDur)}. Gói hiện tại của bạn hỗ trợ tối đa ${maxAllowedDur}s!`
+          );
+        }
+
+        const numSegments = Math.floor(requestedDur / 8);
+        logger.info(`[VideoChain] Task ${taskId} bắt đầu tạo video ${requestedDur}s (${numSegments} đoạn 8s)...`);
+        await task.docRef.update({
+          status: 'processing',
+          error: `Đang chia kịch bản ${numSegments} đoạn (${requestedDur}s)...`,
+          progress: '5%'
+        });
+
+        const segmentPrompts = await promptVideoChain.splitPromptInto8sSegments({
+          userPrompt: task.prompt,
+          totalSec: requestedDur,
+          aspectRatio: task.aspectRatio || '9:16',
+          hasStartImage: Boolean(task.startImage),
+          hasEndImage: Boolean(task.endImage)
+        });
+        logger.info(`[VideoChain] Task ${taskId} đã tách ${segmentPrompts.length} đoạn prompt.`);
+
+        const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), `meo3-chain-${taskId.slice(-8)}-`));
+        const clipPaths = [];
+        let chainedStartImg = task.startImage || null;
+        try {
+          for (let segIdx = 0; segIdx < segmentPrompts.length; segIdx++) {
+            const segNum = segIdx + 1;
+            const isLastSeg = segNum === numSegments;
+
+            // Kiểm tra user có vừa bấm Hủy/Xóa task trên Supabase không để dừng sớm không tốn credit
+            try {
+              const { data: liveRow } = await supabase.from('tasks').select('id,status').eq('id', taskId).maybeSingle();
+              if (!liveRow || liveRow.status === 'cancelled' || liveRow.status === 'failed') {
+                logger.info(`[VideoChain] Task ${taskId} đã bị hủy trước đoạn ${segNum}/${numSegments}.`);
+                return;
+              }
+            } catch (_) {}
+
+            const pct = Math.min(88, Math.round(10 + (segIdx / numSegments) * 78));
+            await task.docRef.update({
+              status: 'processing',
+              error: `Đang tạo đoạn ${segNum}/${numSegments} (${requestedDur}s)...`,
+              progress: `${pct}%`
+            });
+
+            let curPrompt = segmentPrompts[segIdx];
+            let curEndImg = isLastSeg && task.endImage ? task.endImage : null;
+            let segResult = null;
+            let lastSegErr = null;
+
+            for (let segTry = 1; segTry <= 2; segTry++) {
+              try {
+                const segTaskId = `${taskId}_s${segNum}${segTry > 1 ? `_r${segTry}` : ''}`;
+                const curProvider = await getActiveGenerationProvider();
+                if (curProvider === 'snapgen') {
+                  segResult = await generateVideoViaSnapGen({
+                    id: segTaskId,
+                    prompt: curPrompt,
+                    aspectRatio: task.aspectRatio || '9:16',
+                    startImage: chainedStartImg,
+                    endImage: curEndImg,
+                    watermarkText: null
+                  });
+                } else {
+                  segResult = await Promise.race([
+                    generateVideoViaAutoClick({
+                      id: segTaskId,
+                      prompt: curPrompt,
+                      model: 'veo_3_1_t2v_lite_low_priority',
+                      aspectRatio: task.aspectRatio || '9:16',
+                      startImage: chainedStartImg,
+                      endImage: curEndImg,
+                      sceneIndex: segIdx,
+                      projectId: task.projectId || process.env.GFLOW_PROJECT_1 || null,
+                      watermarkText: null
+                    }),
+                    new Promise((_, reject) => setTimeout(() => reject(new Error('Hết thời gian chờ hệ thống tạo video. Vui lòng thử lại.')), 450 * 1000))
+                  ]);
+                }
+                if (segResult?.r2Url) break;
+              } catch (segErr) {
+                lastSegErr = segErr;
+                const msg = String(segErr?.message || '');
+                if (msg.includes('cancel') || msg.includes('deleted')) throw segErr;
+                logger.warn(`[VideoChain] Task ${taskId} đoạn ${segNum}/${numSegments} lần ${segTry} lỗi: ${msg}`);
+                if (segTry >= 2) throw segErr;
+                if (curEndImg) curEndImg = null;
+                if (/an toàn|nhạy cảm|vi phạm|policy|chưa phù hợp|bản quyền/i.test(msg)) {
+                  curPrompt = await promptVideoChain.rewriteSegmentPromptSafer(curPrompt, segNum, numSegments);
+                }
+              }
+            }
+
+            if (!segResult?.r2Url) {
+              throw lastSegErr || new Error(`Không tạo được đoạn ${segNum}/${numSegments}`);
+            }
+
+            const localClip = path.join(tmpDir, `clip_${segNum}.mp4`);
+            await promptVideoChain.downloadFileToPath(segResult.r2Url, localClip);
+            clipPaths.push(localClip);
+
+            if (!isLastSeg) {
+              chainedStartImg = await promptVideoChain.extractLastFrameToR2(localClip, taskId, segNum);
+              logger.info(`[VideoChain] Task ${taskId} nối khung cuối đoạn ${segNum} -> ${chainedStartImg}`);
+            }
+          }
+
+          await task.docRef.update({
+            status: 'processing',
+            error: `Đang ghép hoàn thiện video ${requestedDur}s...`,
+            progress: '92%'
+          });
+
+          const stitchedPath = path.join(tmpDir, `final_${requestedDur}s.mp4`);
+          await promptVideoChain.concatVideoClips(clipPaths, stitchedPath);
+
+          if (watermarkText) {
+            applyWatermarkToFile(stitchedPath, watermarkText, 'video');
+          }
+
+          const finalBuf = await fs.promises.readFile(stitchedPath);
+          const finalUrl = await uploadToR2(finalBuf, `meo3/videos/${taskId}_${Date.now()}.mp4`, 'video/mp4');
+          logger.success(`[VideoChain] Task ${taskId} (${requestedDur}s) hoàn thành → ${finalUrl}`);
+
+          const finalMedia = [{ mediaId: taskId, status: 'success', url: finalUrl }];
+          await task.docRef.update({
+            status: 'completed',
+            mediaUrl: finalUrl,
+            media: finalMedia,
+            progress: '100%',
+            completedAt: Date.now(),
+            error: null,
+            errorCode: null
+          });
+          task.status = 'completed';
+          task.mediaUrl = finalUrl;
+          task.media = finalMedia;
+          return;
+        } finally {
+          await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+        }
+      }
+
       let result;
       if (provider === 'snapgen') {
         result = await generateVideoViaSnapGen({
