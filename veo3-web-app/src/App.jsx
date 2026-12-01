@@ -730,6 +730,19 @@ function App() {
     getMeoMetaCookies();
   }, []);
 
+  // Khóa cuộn trang nền khi mở pop-up bảng giá / QR thanh toán để không bị trôi mất nút đóng (×) trên mobile
+  useEffect(() => {
+    if (!showPricingModal && !selectedTierForPay) return;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
+    };
+  }, [showPricingModal, selectedTierForPay]);
+
   useEffect(() => {
     if (!user?.uid) return;
     syncMeoMetaAdvancedMatching(user);
@@ -12660,46 +12673,62 @@ function App() {
 
       {/* Pricing Modal */}
       {showPricingModal && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0, 0, 0, 0.8)',
-          backdropFilter: 'blur(8px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflowY: 'auto',
-          zIndex: 9999,
-          padding: '20px'
-        }}>
-          <div style={{
-            background: '#16161a',
-            border: (pricingModalFromExpiry || pricingModalBanner) ? '1px solid rgba(239,68,68,0.4)' : '1px solid rgba(255, 255, 255, 0.08)',
-            borderRadius: '20px',
-            width: '100%',
-            maxWidth: '1220px',
-            maxHeight: 'calc(100vh - 40px)',
-            margin: 'auto',
+        <div
+          onClick={() => {
+            if (!pricingModalFromExpiry) {
+              setShowPricingModal(false);
+              setPricingModalBanner(null);
+            }
+          }}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.84)',
+            backdropFilter: 'blur(8px)',
             display: 'flex',
-            flexDirection: 'column',
+            alignItems: 'center',
+            justifyContent: 'center',
             overflow: 'hidden',
-            boxShadow: (pricingModalFromExpiry || pricingModalBanner) ? '0 25px 60px rgba(239,68,68,0.25)' : '0 25px 60px rgba(0, 0, 0, 0.7)'
-          }}>
+            overscrollBehavior: 'none',
+            touchAction: 'none',
+            zIndex: 9999,
+            paddingTop: 'max(12px, env(safe-area-inset-top))',
+            paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
+            paddingLeft: '12px',
+            paddingRight: '12px',
+            boxSizing: 'border-box'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#16161a',
+              border: (pricingModalFromExpiry || pricingModalBanner) ? '1px solid rgba(239,68,68,0.4)' : '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: '20px',
+              width: '100%',
+              maxWidth: '1220px',
+              maxHeight: '100%',
+              minHeight: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              touchAction: 'pan-y',
+              boxShadow: (pricingModalFromExpiry || pricingModalBanner) ? '0 25px 60px rgba(239,68,68,0.25)' : '0 25px 60px rgba(0, 0, 0, 0.7)'
+            }}
+          >
             {/* Banner thông báo không có quyền truy cập công cụ VIP */}
             {pricingModalBanner && !pricingModalFromExpiry && (
               <div style={{
+                flexShrink: 0,
                 background: 'linear-gradient(135deg, rgba(239,68,68,0.18) 0%, rgba(236,72,153,0.14) 100%)',
                 borderBottom: '1px solid rgba(239,68,68,0.28)',
-                padding: '12px 24px',
+                padding: '10px 18px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '10px'
               }}>
-                <span style={{ fontSize: '1.2rem' }}>🔒</span>
-                <div style={{ color: '#fca5a5', fontWeight: 'bold', fontSize: '0.88rem', lineHeight: 1.45 }}>
+                <span style={{ fontSize: '1.1rem', flexShrink: 0 }}>🔒</span>
+                <div style={{ color: '#fca5a5', fontWeight: 'bold', fontSize: '0.84rem', lineHeight: 1.35 }}>
                   {pricingModalBanner}
                 </div>
               </div>
@@ -12708,44 +12737,71 @@ function App() {
             {/* Banner hết hạn */}
             {pricingModalFromExpiry && (
               <div style={{
+                flexShrink: 0,
                 background: 'linear-gradient(135deg, rgba(239,68,68,0.15) 0%, rgba(251,191,36,0.1) 100%)',
                 borderBottom: '1px solid rgba(239,68,68,0.2)',
-                padding: '12px 24px',
+                padding: '10px 18px',
                 display: 'flex',
                 alignItems: 'center',
                 gap: '10px'
               }}>
-                <span style={{ fontSize: '1.2rem' }}>⚠️</span>
+                <span style={{ fontSize: '1.1rem', flexShrink: 0 }}>⚠️</span>
                 <div>
-                  <div style={{ color: '#ef4444', fontWeight: 'bold', fontSize: '0.9rem' }}>
+                  <div style={{ color: '#ef4444', fontWeight: 'bold', fontSize: '0.88rem' }}>
                     Gói {userTier === 'basic_69k' ? 'Cơ Bản' : userTier === 'premium_169k' ? 'Premium' : userTier === 'pro_299k' ? 'Pro' : (userTier === 'master_499k' || userTier === 'vip_399k') ? 'VIP' : userTier === 'ultra_999k' ? 'Ultra 5x' : userTier} của bạn đã hết hạn
                   </div>
-                  <div style={{ color: 'var(--text-secondary)', fontSize: '0.78rem', marginTop: '2px' }}>
+                  <div style={{ color: 'var(--text-secondary)', fontSize: '0.76rem', marginTop: '2px' }}>
                     Gia hạn hoặc nâng cấp để tiếp tục tạo nội dung
                   </div>
                 </div>
               </div>
             )}
-            {/* Header */}
-            <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '20px 24px', borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
-              <div>
-                <h3 style={{ margin: 0, fontSize: '1.25rem', fontWeight: 'bold', color: '#fff' }}>Bảng Giá Dịch Vụ meo3</h3>
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>Nâng cấp gói Pro xóa logo, VIP mở full công cụ hoặc Ultra 5x chạy 5 luồng nhanh gấp 5 lần</span>
+            {/* Header (ghim cố định ở đỉnh, luôn nhìn thấy nút ×) */}
+            <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '14px 18px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', background: '#16161a', zIndex: 2 }}>
+              <div style={{ minWidth: 0 }}>
+                <h3 style={{ margin: 0, fontSize: '1.15rem', fontWeight: 'bold', color: '#fff' }}>Bảng Giá Dịch Vụ meo3</h3>
+                <span style={{ display: 'block', fontSize: '0.73rem', color: 'var(--text-secondary)', marginTop: '2px', lineHeight: 1.35 }}>Nâng cấp gói Pro xóa logo, VIP mở full công cụ hoặc Ultra 5x chạy 5 luồng nhanh gấp 5 lần</span>
               </div>
               {/* Chỉ hiện nút X khi KHÔNG phải từ expiry */}
               {!pricingModalFromExpiry && (
                 <button
                   type="button"
+                  aria-label="Đóng bảng giá"
                   onClick={() => { setShowPricingModal(false); setPricingModalFromExpiry(false); setPricingModalBanner(null); }}
-                  style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '1.6rem', padding: '0 5px' }}
+                  style={{
+                    width: '36px',
+                    height: '36px',
+                    borderRadius: '999px',
+                    background: 'rgba(255, 255, 255, 0.08)',
+                    border: '1px solid rgba(255, 255, 255, 0.14)',
+                    color: '#fff',
+                    cursor: 'pointer',
+                    fontSize: '1.35rem',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                    lineHeight: 1,
+                    touchAction: 'manipulation'
+                  }}
                 >
                   ×
                 </button>
               )}
             </div>
 
-            {/* Pricing Grid */}
-            <div style={{ padding: '24px', overflowY: 'auto', flex: 1, minHeight: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px', alignContent: 'start' }}>
+            {/* Pricing Grid Scroll Wrapper (tách khỏi display:grid để iOS/Android cuộn mượt hết item cuối) */}
+            <div style={{
+              flex: '1 1 auto',
+              minHeight: 0,
+              overflowY: 'auto',
+              overflowX: 'hidden',
+              WebkitOverflowScrolling: 'touch',
+              overscrollBehavior: 'contain',
+              touchAction: 'pan-y',
+              padding: '16px 16px calc(44px + env(safe-area-inset-bottom)) 16px'
+            }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px', alignContent: 'start' }}>
               
               {/* Basic Plan (69k) */}
               <div style={{
@@ -12989,55 +13045,82 @@ function App() {
                   {userTier === 'ultra_999k' ? 'Gói hiện tại' : `Nâng cấp +${getUpgradeCost('ultra_999k') / 1000}k`}
                 </button>
               </div>
-</div>
+            </div>
+            </div>
           </div>
         </div>
       )}
 
       {/* QR Payment Modal */}
       {selectedTierForPay && (
-        <div style={{
-          position: 'fixed',
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          background: 'rgba(0, 0, 0, 0.85)',
-          backdropFilter: 'blur(10px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          overflowY: 'auto',
-          zIndex: 10005,
-          padding: '20px'
-        }}>
-          <div style={{
-            background: '#16161a',
-            border: '1px solid rgba(255, 255, 255, 0.08)',
-            borderRadius: '20px',
-            width: '100%',
-            maxWidth: '580px',
-            maxHeight: 'calc(100vh - 40px)',
-            margin: 'auto',
-            boxShadow: '0 25px 60px rgba(0, 0, 0, 0.7)',
+        <div
+          onClick={() => setSelectedTierForPay(null)}
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(0, 0, 0, 0.86)',
+            backdropFilter: 'blur(10px)',
             display: 'flex',
-            flexDirection: 'column',
-            overflow: 'hidden'
-          }}>
+            alignItems: 'center',
+            justifyContent: 'center',
+            overflow: 'hidden',
+            overscrollBehavior: 'none',
+            touchAction: 'none',
+            zIndex: 10005,
+            paddingTop: 'max(12px, env(safe-area-inset-top))',
+            paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
+            paddingLeft: '12px',
+            paddingRight: '12px',
+            boxSizing: 'border-box'
+          }}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              background: '#16161a',
+              border: '1px solid rgba(255, 255, 255, 0.08)',
+              borderRadius: '20px',
+              width: '100%',
+              maxWidth: '580px',
+              maxHeight: '100%',
+              minHeight: 0,
+              boxShadow: '0 25px 60px rgba(0, 0, 0, 0.7)',
+              display: 'flex',
+              flexDirection: 'column',
+              overflow: 'hidden',
+              touchAction: 'pan-y'
+            }}
+          >
             {/* Header */}
-            <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '16px 20px', borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
-              <h3 style={{ margin: 0, fontSize: '1.1rem', fontWeight: 'bold', color: '#fff' }}>Thanh toán quét mã QR VietQR</h3>
+            <div style={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', padding: '14px 18px', borderBottom: '1px solid rgba(255, 255, 255, 0.08)', background: '#16161a' }}>
+              <h3 style={{ margin: 0, fontSize: '1.05rem', fontWeight: 'bold', color: '#fff' }}>Thanh toán quét mã QR VietQR</h3>
               <button 
                 type="button" 
+                aria-label="Đóng thanh toán"
                 onClick={() => setSelectedTierForPay(null)}
-                style={{ background: 'transparent', border: 'none', color: 'var(--text-secondary)', cursor: 'pointer', fontSize: '1.4rem', padding: 0 }}
+                style={{
+                  width: '36px',
+                  height: '36px',
+                  borderRadius: '999px',
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  border: '1px solid rgba(255, 255, 255, 0.14)',
+                  color: '#fff',
+                  cursor: 'pointer',
+                  fontSize: '1.35rem',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                  lineHeight: 1,
+                  touchAction: 'manipulation'
+                }}
               >
                 ×
               </button>
             </div>
 
             {/* Body */}
-            <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: '20px', overflowY: 'auto', flex: 1, minHeight: 0 }}>
+            <div style={{ padding: '20px 20px calc(36px + env(safe-area-inset-bottom)) 20px', display: 'flex', flexDirection: 'column', gap: '20px', overflowY: 'auto', overflowX: 'hidden', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', touchAction: 'pan-y', flex: '1 1 auto', minHeight: 0 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'center', justifyContent: 'center' }}>
                 {/* VietQR Code Image */}
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
