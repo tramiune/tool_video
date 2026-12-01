@@ -2598,9 +2598,11 @@ function App() {
     return diff > 0 ? diff : 0;
   };
 
+  const isDramaTrialTask = (t) => t?.toolType === 'drama_trial' || String(t?.id || '').startsWith('trial_');
+
   const getTodayUsage = () => {
     const startOfDay = new Date().setHours(0,0,0,0);
-    const todayTasks = tasks.filter(t => t.createdAt >= startOfDay && t.status !== 'failed');
+    const todayTasks = tasks.filter(t => t.createdAt >= startOfDay && t.status !== 'failed' && !isDramaTrialTask(t));
     const videos = todayTasks.filter(t => t.type === 'video').length;
     const images = todayTasks.filter(t => t.type === 'image').length;
     return { videos, images };
@@ -2622,13 +2624,13 @@ function App() {
 
   // Đếm tổng số video đã tạo từ trước đến nay (all-time), dùng để giới hạn free tier (1 lần duy nhất)
   const getAllTimeVideoCount = () => {
-    const count = tasks.filter(t => t.type === 'video' && t.status !== 'failed').length;
+    const count = tasks.filter(t => t.type === 'video' && t.status !== 'failed' && !isDramaTrialTask(t)).length;
     return userTrialVideoUsed ? Math.max(1, count) : count;
   };
 
   // Đếm tổng số ảnh đã tạo từ trước đến nay (all-time), dùng để giới hạn free tier (1 lần duy nhất)
   const getAllTimeImageCount = () => {
-    const count = tasks.filter(t => t.type === 'image' && t.status !== 'failed').length;
+    const count = tasks.filter(t => t.type === 'image' && t.status !== 'failed' && !isDramaTrialTask(t)).length;
     return userTrialImageUsed ? Math.max(1, count) : count;
   };
 
@@ -7582,6 +7584,7 @@ function App() {
             startImage: t.start_image,
             endImage: t.end_image,
             referenceImages: t.reference_images || [],
+            toolType: t.tool_type || null,
             createdAt: Number(t.created_at) || Date.now(),
             progress: t.progress
           }));
@@ -7622,6 +7625,7 @@ function App() {
               startImage: t.start_image,
               endImage: t.end_image,
               referenceImages: t.reference_images || [],
+              toolType: t.tool_type || null,
               createdAt: Number(t.created_at) || Date.now()
             };
             setTasks(prev => [mappedTask, ...prev.filter(item => item.id !== mappedTask.id)]);
