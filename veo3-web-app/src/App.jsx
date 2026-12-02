@@ -7,7 +7,6 @@ import { auth, googleProvider, db, storage } from './lib/firebase';
 import { supabase } from './lib/supabase';
 import './index.css';
 import BeforeAfterPanel from './BeforeAfterPanel';
-import OnboardingGuidePopup from './OnboardingGuidePopup';
 
 const safeGetLocalStorage = (key, fallback = null) => {
   try { return window.localStorage.getItem(key) || fallback; } catch (e) { return fallback; }
@@ -729,19 +728,6 @@ function App() {
   useEffect(() => {
     getMeoMetaCookies();
   }, []);
-
-  // Khóa cuộn trang nền khi mở pop-up bảng giá / QR thanh toán để không bị trôi mất nút đóng (×) trên mobile
-  useEffect(() => {
-    if (!showPricingModal && !selectedTierForPay) return;
-    const prevBodyOverflow = document.body.style.overflow;
-    const prevHtmlOverflow = document.documentElement.style.overflow;
-    document.body.style.overflow = 'hidden';
-    document.documentElement.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = prevBodyOverflow;
-      document.documentElement.style.overflow = prevHtmlOverflow;
-    };
-  }, [showPricingModal, selectedTierForPay]);
 
   useEffect(() => {
     if (!user?.uid) return;
@@ -12689,8 +12675,7 @@ function App() {
             alignItems: 'center',
             justifyContent: 'center',
             overflow: 'hidden',
-            overscrollBehavior: 'none',
-            touchAction: 'none',
+            overscrollBehavior: 'contain',
             zIndex: 9999,
             paddingTop: 'max(12px, env(safe-area-inset-top))',
             paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
@@ -12712,7 +12697,6 @@ function App() {
               display: 'flex',
               flexDirection: 'column',
               overflow: 'hidden',
-              touchAction: 'pan-y',
               boxShadow: (pricingModalFromExpiry || pricingModalBanner) ? '0 25px 60px rgba(239,68,68,0.25)' : '0 25px 60px rgba(0, 0, 0, 0.7)'
             }}
           >
@@ -12798,7 +12782,6 @@ function App() {
               overflowX: 'hidden',
               WebkitOverflowScrolling: 'touch',
               overscrollBehavior: 'contain',
-              touchAction: 'pan-y',
               padding: '16px 16px calc(44px + env(safe-area-inset-bottom)) 16px'
             }}>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '14px', alignContent: 'start' }}>
@@ -13064,8 +13047,7 @@ function App() {
             alignItems: 'center',
             justifyContent: 'center',
             overflow: 'hidden',
-            overscrollBehavior: 'none',
-            touchAction: 'none',
+            overscrollBehavior: 'contain',
             zIndex: 10005,
             paddingTop: 'max(12px, env(safe-area-inset-top))',
             paddingBottom: 'max(12px, env(safe-area-inset-bottom))',
@@ -13087,8 +13069,7 @@ function App() {
               boxShadow: '0 25px 60px rgba(0, 0, 0, 0.7)',
               display: 'flex',
               flexDirection: 'column',
-              overflow: 'hidden',
-              touchAction: 'pan-y'
+              overflow: 'hidden'
             }}
           >
             {/* Header */}
@@ -13120,7 +13101,7 @@ function App() {
             </div>
 
             {/* Body */}
-            <div style={{ padding: '20px 20px calc(36px + env(safe-area-inset-bottom)) 20px', display: 'flex', flexDirection: 'column', gap: '20px', overflowY: 'auto', overflowX: 'hidden', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', touchAction: 'pan-y', flex: '1 1 auto', minHeight: 0 }}>
+            <div style={{ padding: '20px 20px calc(36px + env(safe-area-inset-bottom)) 20px', display: 'flex', flexDirection: 'column', gap: '20px', overflowY: 'auto', overflowX: 'hidden', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', flex: '1 1 auto', minHeight: 0 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'center', justifyContent: 'center' }}>
                 {/* VietQR Code Image */}
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '8px' }}>
@@ -13320,11 +13301,6 @@ function App() {
         </div>
       )}
       {renderFloatingToolsButton()}
-      <OnboardingGuidePopup
-        userId={user?.uid || user?.id}
-        isHome={Boolean(user && !isAdminView && !isAudioView && !isTryOnView && !isAutoToolView && !isDramaView)}
-        blocked={Boolean(showPricingModal || selectedTierForPay || activeLightboxMedia || limitError)}
-      />
     </div>
   );
 }
