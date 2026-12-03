@@ -6,13 +6,28 @@
 export async function onRequestPost(context) {
   const { request, env } = context;
 
-  // 1. Verify Casso secure API Key if configured
+  // 1. Verify Casso secure API Key if configured; otherwise enforce Casso + VPS IP allowlist
   const secureToken = env.CASSO_SECURE_TOKEN || env.CASSO_API_KEY;
   if (secureToken) {
-    const authHeader = request.headers.get("Authorization") || request.headers.get("X-API-KEY");
-    if (authHeader !== secureToken && authHeader !== `Apikey ${secureToken}`) {
+    const authHeader = (request.headers.get("secure-token") || request.headers.get("Authorization") || request.headers.get("X-API-KEY") || "").trim();
+    if (authHeader !== secureToken && authHeader !== `Apikey ${secureToken}` && authHeader !== `apikey ${secureToken}`) {
       return new Response(JSON.stringify({ error: "Unauthorized" }), {
         status: 401,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+  } else {
+    const allowedIps = new Set([
+      "58.84.2.206",
+      "103.245.251.193",
+      "161.97.166.175",
+      ...String(env.CASSO_ALLOWED_IPS || "").split(",").map(s => s.trim()).filter(Boolean)
+    ]);
+    const clientIp = (request.headers.get("CF-Connecting-IP") || "").trim();
+    if (!allowedIps.has(clientIp)) {
+      console.warn(`[SECURITY] Blocked unauthorized meo3 Pages casso-webhook from ip=${clientIp}`);
+      return new Response(JSON.stringify({ error: "Forbidden webhook source" }), {
+        status: 403,
         headers: { "Content-Type": "application/json" }
       });
     }

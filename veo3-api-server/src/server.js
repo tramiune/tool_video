@@ -57,7 +57,7 @@ const io = new SocketIOServer(server, {
 // Chrome extension kết nối tới đây để nhận lệnh download ảnh
 const { WebSocketServer } = require('ws');
 const EXTENSION_WS_PORT = parseInt(process.env.EXTENSION_WS_PORT || '7788', 10);
-const _extWss = new WebSocketServer({ port: EXTENSION_WS_PORT });
+const _extWss = new WebSocketServer({ host: '127.0.0.1', port: EXTENSION_WS_PORT });
 
 // Multi-profile support: Map<clientId, ws>
 const _extClients = new Map();
@@ -402,7 +402,7 @@ logger.info(`[Bridge] WebSocket server listening on ws://localhost:${EXTENSION_W
 // ── Bulk AI Studio WebSocket Server ──────────────────────────────────────────
 // Flow Bulk AI Studio tool connects here. Server broadcasts prompts → tool runs them.
 const BULK_AI_WS_PORT = parseInt(process.env.BULK_AI_WS_PORT || '7789', 10);
-const _bulkAiWss = new WebSocketServer({ port: BULK_AI_WS_PORT });
+const _bulkAiWss = new WebSocketServer({ host: '127.0.0.1', port: BULK_AI_WS_PORT });
 const _bulkAiClients = new Set();
 
 _bulkAiWss.on('connection', (ws, req) => {
@@ -1562,6 +1562,7 @@ Identity preservation is the highest priority.`;
       app: 'meo3'
     };
 
+    markServerAuthorizedTask(taskId);
     const { error: insErr } = await supabase.from('tasks').insert(taskData);
     if (insErr) {
       logger.error(`[Supabase Task] Insert error for ${taskId}: ${insErr.message}`);
@@ -1570,7 +1571,8 @@ Identity preservation is the highest priority.`;
     processSupabaseTask({
       ...taskData,
       referenceImages: refImages,
-      userId: userId || 'anonymous'
+      userId: userId || 'anonymous',
+      _serverAuthorized: true
     });
 
     logger.success(`Image Tool Task successfully created via Supabase: ${taskId} (${toolType || 'tryon'})`);
@@ -1592,8 +1594,33 @@ app.get('/api/system/mode', async (req, res) => {
   }
 });
 
+function hasValidServiceKey(req) {
+  const expected = String(process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  const incoming = String(req.headers['x-service-key'] || '').trim();
+  if (!expected || !incoming) return false;
+  const crypto = require('crypto');
+  const a = Buffer.from(incoming, 'utf8');
+  const b = Buffer.from(expected, 'utf8');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 app.post('/api/system/mode', async (req, res) => {
   try {
+    let authorized = isLocalRequest(req) || hasValidServiceKey(req);
+    if (!authorized) {
+      const match = String(req.headers.authorization || '').match(/^Bearer\s+(.+)$/i);
+      if (match) {
+        const supaUser = await verifySupabaseToken(match[1]);
+        const email = String(supaUser?.email || '').trim().toLowerCase();
+        if (email === 'traderfinn0312@gmail.com') {
+          authorized = true;
+        }
+      }
+    }
+    if (!authorized) {
+      return res.status(403).json({ error: 'Forbidden: Admin access required' });
+    }
+
     const mode = req.body?.mode;
     if (!mode || !['snapgen', 'autoclick'].includes(mode)) {
       return res.status(400).json({ error: 'Mode phải là "snapgen" hoặc "autoclick"' });
@@ -1659,6 +1686,7 @@ app.post('/api/generate-video', upload.fields([{ name: 'startImage', maxCount: 1
     };
 
     // 1. Ghi chính vào Supabase tasks
+    markServerAuthorizedTask(taskId);
     const { error: insErr } = await supabase.from('tasks').insert(taskData);
     if (insErr) {
       logger.error(`[Supabase Task] Insert error for ${taskId}: ${insErr.message}`);
@@ -1667,7 +1695,8 @@ app.post('/api/generate-video', upload.fields([{ name: 'startImage', maxCount: 1
     // 2. Đưa ngay vào hàng đợi xử lý của server (100% Supabase, không qua Firestore)
     processSupabaseTask({
       ...taskData,
-      userId: targetUserId
+      userId: targetUserId,
+      _serverAuthorized: true
     });
 
     logger.success(`Video task created via Supabase: ${taskId} ("${prompt.substring(0, 20)}...")`);
@@ -1741,6 +1770,7 @@ app.post('/api/generate-image', upload.single('referenceImage'), async (req, res
     };
 
     // 1. Ghi chính vào Supabase tasks
+    markServerAuthorizedTask(taskId);
     const { error: insErr } = await supabase.from('tasks').insert(taskData);
     if (insErr) {
       logger.error(`[Supabase Task] Insert error for ${taskId}: ${insErr.message}`);
@@ -1750,7 +1780,8 @@ app.post('/api/generate-image', upload.single('referenceImage'), async (req, res
     processSupabaseTask({
       ...taskData,
       referenceImages,
-      userId: targetUserId
+      userId: targetUserId,
+      _serverAuthorized: true
     });
 
     logger.success(`Image task created via Supabase: ${taskId} ("${prompt.substring(0, 20)}...")`);
@@ -2008,6 +2039,7 @@ app.post('/api/tasks/:id/retry', requireUser, async (req, res) => {
     if (retryCount >= TASK_RETRY_LIMIT) {
       return res.status(429).json({ error: `Task đã đạt giới hạn ${TASK_RETRY_LIMIT} lần thử lại.` });
     }
+    markServerAuthorizedTask(taskId);
     await supabase.from('tasks').update({
       status: 'pending',
       media_url: null,
@@ -2020,7 +2052,8 @@ app.post('/api/tasks/:id/retry', requireUser, async (req, res) => {
     processSupabaseTask({
       ...supaTask,
       status: 'pending',
-      retry_count: retryCount + 1
+      retry_count: retryCount + 1,
+      _serverAuthorized: true
     });
     logger.info(`Supabase task ${taskId} queued for retry (${retryCount + 1}/${TASK_RETRY_LIMIT})`);
     return res.json({ success: true, taskId, status: 'pending', retryCount: retryCount + 1 });
@@ -4439,9 +4472,13 @@ const MEO3_CASSO_ALLOWED_IPS = new Set([
 
 app.post('/api/payment-webhook', async (req, res) => {
   try {
-    const clientIp = String(req.headers['x-real-ip'] || req.socket?.remoteAddress || '')
-      .replace(/^::ffff:/, '')
-      .trim();
+    const rawRemote = String(req.socket?.remoteAddress || '').replace(/^::ffff:/, '').trim();
+    const isFromLoopbackProxy = rawRemote === '127.0.0.1' || rawRemote === '::1' || rawRemote === 'localhost';
+    const clientIp = (
+      isFromLoopbackProxy && req.headers['x-real-ip']
+        ? String(req.headers['x-real-ip'])
+        : rawRemote
+    ).replace(/^::ffff:/, '').trim();
     const expectedToken = String(process.env.CASSO_SECURE_TOKEN || '').trim();
     let incomingToken = String(
       req.headers['secure-token'] || req.headers['x-api-key'] || req.headers.authorization || ''
@@ -5002,51 +5039,284 @@ function createSupabaseDocRef(taskId) {
   };
 }
 
-function processSupabaseTask(taskData) {
-  const taskId = taskData.id;
-  if (!tasks[taskId] || tasks[taskId].status === 'failed') {
-    const rawPromptLen = String(taskData.prompt || '').trim().length;
-    const docRef = createSupabaseDocRef(taskId);
+const _serverAuthorizedTaskIds = new Set();
+const _validatingSupabaseTasks = new Set();
+const _MEO3_TIER_LIMITS = {
+  free:            { videos: 0, images: 0, maxDuration: 8, maxConcurrent: 0 },
+  hocvien:         { videos: 0, images: 30, maxDuration: 8, maxConcurrent: 3 },
+  hocvien_package: { videos: 0, images: 30, maxDuration: 8, maxConcurrent: 3 },
+  basic_69k:       { videos: 5, images: 10, maxDuration: 8, maxConcurrent: 3 },
+  standard_99k:    { videos: 5, images: 10, maxDuration: 8, maxConcurrent: 3 },
+  premium_169k:    { videos: Infinity, images: Infinity, maxDuration: 16, maxConcurrent: 3 },
+  premium_199k:    { videos: Infinity, images: Infinity, maxDuration: 16, maxConcurrent: 3 },
+  pro_299k:        { videos: Infinity, images: Infinity, maxDuration: 48, maxConcurrent: 3 },
+  vip_399k:        { videos: Infinity, images: Infinity, maxDuration: 48, maxConcurrent: 3 },
+  master_499k:     { videos: Infinity, images: Infinity, maxDuration: 48, maxConcurrent: 3 },
+  drama_500k:      { videos: Infinity, images: Infinity, maxDuration: 48, maxConcurrent: 3 },
+  pro_499k:        { videos: Infinity, images: Infinity, maxDuration: 48, maxConcurrent: 3 },
+  master_899k:     { videos: Infinity, images: Infinity, maxDuration: 48, maxConcurrent: 3 },
+  ultra_999k:      { videos: Infinity, images: Infinity, maxDuration: 48, maxConcurrent: 5 },
+  admin:           { videos: Infinity, images: Infinity, maxDuration: 48, maxConcurrent: 50 }
+};
 
-    if (rawPromptLen > 3500) {
-      const errMsg = `Câu lệnh (Prompt) của bạn quá dài (${rawPromptLen}/3500 ký tự). Vui lòng rút gọn xuống dưới 3500 ký tự để tạo video không bị lỗi!`;
-      logger.warn(`[Supabase Task] Rejected overly long prompt (${rawPromptLen} chars) for task ${taskId}`);
-      docRef.update({ status: 'failed', error: errMsg }).catch(() => {});
-      return;
-    }
+function markServerAuthorizedTask(taskId) {
+  if (!taskId) return;
+  _serverAuthorizedTaskIds.add(taskId);
+  setTimeout(() => _serverAuthorizedTaskIds.delete(taskId), 30 * 60 * 1000);
+}
+global.markServerAuthorizedTask = markServerAuthorizedTask;
 
-    tasks[taskId] = {
-      id: taskId,
-      docRef,
-      media: taskData.media || [],
-      error: null,
-      userId: taskData.user_id,
-      userEmail: taskData.user_email,
-      prompt: taskData.prompt,
-      type: taskData.type,
-      model: taskData.model,
-      aspectRatio: taskData.aspect_ratio || '16:9',
-      durationSeconds: taskData.duration_seconds || 8,
-      startImage: taskData.start_image,
-      endImage: taskData.end_image,
-      referenceImages: taskData.reference_images || [],
-      watermarkText: taskData.watermark_text,
-      toolType: taskData.tool_type || null,
-      app: taskData.app || null,
-      createdAt: Number(taskData.created_at) || Date.now(),
-      status: 'queued',
-      isSupabase: true
+function _getVietnamDayStartMs() {
+  const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+  const nowVn = new Date(Date.now() + VN_OFFSET_MS);
+  nowVn.setUTCHours(0, 0, 0, 0);
+  return nowVn.getTime() - VN_OFFSET_MS;
+}
+
+async function _getVerifiedProfileEmail(userId) {
+  const cleanUid = String(userId || '').trim().replace(/^aqua_(?:food_|fashion_)?/, '');
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cleanUid)) {
+    return '';
+  }
+  try {
+    const { data } = await supabase
+      .from('profiles')
+      .select('email')
+      .eq('id', cleanUid)
+      .maybeSingle();
+    return String(data?.email || '').trim().toLowerCase();
+  } catch (_) {
+    return '';
+  }
+}
+
+async function _validateClientSupabaseTask(taskData) {
+  const rawUid = String(taskData.user_id || '').trim();
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawUid);
+  if (!isUuid) {
+    return { ok: false, reason: 'Phiên đăng nhập không hợp lệ. Vui lòng đăng nhập lại!' };
+  }
+
+  // Cho phép khôi phục task hợp lệ từ aquaai.vn sau khi restart server (đã trừ Coin/gói bên aqua-backend)
+  if (taskData.app === 'aquaai') {
+    try {
+      const thirtyMinAgoIso = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+      const { count } = await supabase
+        .from('video_jobs')
+        .select('id', { count: 'exact', head: true })
+        .eq('user_id', rawUid)
+        .in('status', ['pending', 'queued', 'processing'])
+        .gte('created_at', thirtyMinAgoIso);
+      if ((count || 0) > 0) {
+        return { ok: true, trustedServer: true, maxDuration: 48 };
+      }
+    } catch (_) {}
+  }
+
+  // Tuyệt đối không tin user_email do client tự ghi — luôn tra cứu email thật từ bảng profiles
+  const verifiedEmail = await _getVerifiedProfileEmail(rawUid);
+  const supaSub = await getSupabaseUserSubscription(rawUid, verifiedEmail);
+
+  let isAdmin = Boolean(supaSub?.isAdmin);
+  let activeTier = isAdmin ? 'admin' : String(supaSub?.tier || 'free');
+
+  // Fallback kiểm tra Firestore cho khách cũ chưa chuyển hoàn toàn sang bảng topups
+  if (!isAdmin && activeTier === 'free') {
+    try {
+      const userDoc = await db.collection('users').doc(rawUid).get();
+      if (userDoc.exists) {
+        const fdata = userDoc.data() || {};
+        const femail = String(fdata.email || '').trim().toLowerCase();
+        if (fdata.isAdmin || femail === 'traderfinn0312@gmail.com') {
+          isAdmin = true;
+          activeTier = 'admin';
+        } else {
+          const expired = Boolean(fdata.expiryDate && Number(fdata.expiryDate) < Date.now());
+          if (!expired && fdata.tier && fdata.tier !== 'free') {
+            activeTier = String(fdata.tier);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (isAdmin) {
+    return { ok: true, verifiedEmail, isAdmin: true, activeTier: 'admin', maxDuration: 48 };
+  }
+
+  const limits = _MEO3_TIER_LIMITS[activeTier] || _MEO3_TIER_LIMITS.free;
+  const isVideo = taskData.type === 'video';
+  const dailyLimit = isVideo ? limits.videos : limits.images;
+
+  if (dailyLimit <= 0) {
+    return {
+      ok: false,
+      reason: activeTier === 'free'
+        ? 'Tài khoản của bạn chưa có gói cước hoạt động hoặc gói đã hết hạn. Vui lòng nâng cấp gói để tiếp tục!'
+        : 'Gói hiện tại của bạn chưa hỗ trợ tạo video. Vui lòng nâng cấp gói để tiếp tục!'
     };
+  }
 
-    if (taskData.type === 'video') {
-      videoScheduler.enqueue(taskId);
-      logger.info(`Task queued from Supabase: ${taskId} (type: video, prompt: "${String(taskData.prompt || '').substring(0, 20)}...")`);
-    } else {
-      imageQueue.push(taskId);
-      logger.info(`Task queued from Supabase: ${taskId} (type: image, prompt: "${String(taskData.prompt || '').substring(0, 20)}...")`);
-      drainImageQueue();
+  // Kiểm tra hạn mức ngày theo giờ Việt Nam (GMT+7), loại trừ lỗi/dùng thử/chính task hiện tại
+  if (Number.isFinite(dailyLimit)) {
+    try {
+      const dayStartMs = _getVietnamDayStartMs();
+      const { data: todayRows } = await supabase
+        .from('tasks')
+        .select('id, status, tool_type')
+        .eq('user_id', rawUid)
+        .eq('type', isVideo ? 'video' : 'image')
+        .gte('created_at', dayStartMs)
+        .limit(500);
+      const usedCount = (todayRows || []).filter(r =>
+        r.id !== taskData.id
+        && r.status !== 'failed'
+        && r.status !== 'error'
+        && r.tool_type !== 'drama_trial'
+      ).length;
+      if (usedCount >= dailyLimit) {
+        return {
+          ok: false,
+          reason: `Bạn đã dùng hết hạn mức ${dailyLimit} ${isVideo ? 'video' : 'ảnh'}/ngày của gói hiện tại. Vui lòng quay lại vào ngày mai hoặc nâng cấp gói!`
+        };
+      }
+    } catch (qErr) {
+      logger.warn(`[TaskGuard] Daily quota query error for ${rawUid}: ${qErr.message}`);
     }
   }
+
+  // Kiểm tra số tác vụ chạy song song tối đa
+  const maxConcurrent = limits.maxConcurrent || 3;
+  try {
+    let memActive = 0;
+    for (const tid in tasks) {
+      const t = tasks[tid];
+      if (
+        tid !== taskData.id
+        && t
+        && String(t.userId || '') === rawUid
+        && ['queued', 'generating', 'pending', 'processing', 'rendering'].includes(t.status)
+      ) {
+        memActive++;
+      }
+    }
+    if (memActive >= maxConcurrent) {
+      return {
+        ok: false,
+        reason: `Bạn chỉ được xếp hàng tối đa ${maxConcurrent} tác vụ cùng lúc. Vui lòng đợi tác vụ trước hoàn thành!`
+      };
+    }
+  } catch (_) {}
+
+  return {
+    ok: true,
+    verifiedEmail,
+    isAdmin: false,
+    activeTier,
+    maxDuration: limits.maxDuration || 8
+  };
+}
+
+function _enqueueValidatedSupabaseTask(taskData, docRef, opts = {}) {
+  const taskId = taskData.id;
+  if (tasks[taskId] && tasks[taskId].status !== 'failed') return;
+
+  const rawDuration = Number(taskData.duration_seconds) || 8;
+  const finalDuration = opts.maxDuration ? Math.min(Math.max(8, rawDuration), opts.maxDuration) : rawDuration;
+
+  tasks[taskId] = {
+    id: taskId,
+    docRef,
+    media: taskData.media || [],
+    error: null,
+    userId: taskData.userId || taskData.user_id,
+    userEmail: opts.verifiedEmail !== undefined ? opts.verifiedEmail : (taskData.user_email || ''),
+    _emailVerified: Boolean(opts.emailVerified),
+    isAdmin: Boolean(opts.isAdmin),
+    prompt: taskData.prompt,
+    type: taskData.type,
+    model: taskData.model,
+    aspectRatio: taskData.aspect_ratio || '16:9',
+    durationSeconds: finalDuration,
+    startImage: taskData.start_image,
+    endImage: taskData.end_image,
+    referenceImages: taskData.referenceImages || taskData.reference_images || [],
+    watermarkText: opts.preserveWatermarkText ? taskData.watermark_text : undefined,
+    toolType: taskData.tool_type || null,
+    app: taskData.app || null,
+    createdAt: Number(taskData.created_at) || Date.now(),
+    status: 'queued',
+    isSupabase: true
+  };
+
+  if (taskData.type === 'video') {
+    videoScheduler.enqueue(taskId);
+    logger.info(`Task queued from Supabase: ${taskId} (type: video, prompt: "${String(taskData.prompt || '').substring(0, 20)}...")`);
+  } else {
+    imageQueue.push(taskId);
+    logger.info(`Task queued from Supabase: ${taskId} (type: image, prompt: "${String(taskData.prompt || '').substring(0, 20)}...")`);
+    drainImageQueue();
+  }
+}
+
+function processSupabaseTask(taskData) {
+  const taskId = taskData?.id;
+  if (!taskId) return;
+  if ((tasks[taskId] && tasks[taskId].status !== 'failed') || _validatingSupabaseTasks.has(taskId)) {
+    return;
+  }
+
+  const rawPromptLen = String(taskData.prompt || '').trim().length;
+  const docRef = createSupabaseDocRef(taskId);
+
+  if (rawPromptLen > 3500) {
+    const errMsg = `Câu lệnh (Prompt) của bạn quá dài (${rawPromptLen}/3500 ký tự). Vui lòng rút gọn xuống dưới 3500 ký tự để tạo video không bị lỗi!`;
+    logger.warn(`[Supabase Task] Rejected overly long prompt (${rawPromptLen} chars) for task ${taskId}`);
+    docRef.update({ status: 'failed', error: errMsg }).catch(() => {});
+    return;
+  }
+
+  const rawUserId = String(taskData.userId || taskData.user_id || '').trim();
+  const isServerAuthorized = Boolean(
+    taskData._serverAuthorized === true
+    || _serverAuthorizedTaskIds.has(taskId)
+    || rawUserId.startsWith('aqua_')
+    || rawUserId === 'aquaai'
+  );
+
+  if (isServerAuthorized) {
+    _enqueueValidatedSupabaseTask(taskData, docRef, {
+      preserveWatermarkText: true,
+      emailVerified: false
+    });
+    return;
+  }
+
+  // Client-inserted task (meo3.cloud): xác thực gói cước, hạn mức ngày, đồng thời & chống giả mạo email/watermark trên server
+  _validatingSupabaseTasks.add(taskId);
+  _validateClientSupabaseTask(taskData)
+    .then((verdict) => {
+      if (!verdict || !verdict.ok) {
+        const reason = verdict?.reason || 'Không đủ quyền thực hiện tác vụ này.';
+        logger.warn(`[SECURITY][TaskGuard] Rejected Supabase task ${taskId} (user=${taskData.user_id}, type=${taskData.type}): ${reason}`);
+        docRef.update({ status: 'failed', error: reason }).catch(() => {});
+        return;
+      }
+      _enqueueValidatedSupabaseTask(taskData, docRef, {
+        verifiedEmail: verdict.verifiedEmail !== undefined ? verdict.verifiedEmail : (taskData.user_email || ''),
+        emailVerified: verdict.verifiedEmail !== undefined,
+        isAdmin: Boolean(verdict.isAdmin),
+        maxDuration: verdict.maxDuration,
+        preserveWatermarkText: Boolean(verdict.trustedServer)
+      });
+    })
+    .catch((err) => {
+      logger.error(`[TaskGuard] Validation exception for ${taskId}: ${err.message}`);
+      docRef.update({ status: 'failed', error: 'Lỗi xác thực quyền sử dụng. Vui lòng thử lại sau!' }).catch(() => {});
+    })
+    .finally(() => {
+      _validatingSupabaseTasks.delete(taskId);
+    });
 }
 
 async function checkPendingSupabaseTasks() {
@@ -5223,9 +5493,12 @@ async function resolveTaskWatermarkText(task) {
     return null;
   }
   try {
+    const verifiedEmail = task._emailVerified
+      ? String(task.userEmail || '').trim().toLowerCase()
+      : await _getVerifiedProfileEmail(uid);
     // 1. Kiểm tra subscription từ Supabase trước (hỗ trợ toàn bộ tài khoản meo3.cloud đăng nhập/nạp qua Supabase)
     try {
-      const supaSub = await getSupabaseUserSubscription(uid, task.userEmail || '');
+      const supaSub = await getSupabaseUserSubscription(uid, verifiedEmail);
       if (supaSub) {
         if (supaSub.isAdmin || supaSub.noWatermark) {
           return null;
@@ -5259,9 +5532,11 @@ async function resolveTaskWatermarkText(task) {
 async function resolveUserPromptVideoMaxDuration(task) {
   if (!task) return 8;
   const uid = String(task.userId || '').trim();
-  const email = String(task.userEmail || '').toLowerCase();
-  if (email.includes('traderfinn0312')) return 48;
   if (!uid || uid === 'anonymous') return 8;
+  const email = task._emailVerified
+    ? String(task.userEmail || '').trim().toLowerCase()
+    : await _getVerifiedProfileEmail(uid);
+  if (email === 'traderfinn0312@gmail.com') return 48;
   let bestMax = 8;
   try {
     try {

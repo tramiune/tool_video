@@ -481,6 +481,9 @@ async function runChildTaskWithRetry({
 
     if (!doc) {
       const payload = buildSupabaseChildTaskPayload(taskId, taskType, attemptTaskData);
+      if (typeof global.markServerAuthorizedTask === 'function') {
+        global.markServerAuthorizedTask(taskId);
+      }
       const { error: insErr } = await supabase.from('tasks').insert(payload);
       if (insErr && insErr.code !== '23505') {
         throw new Error(`Không tạo được child task ${taskId} trên Supabase: ${insErr.message}`);
@@ -915,6 +918,9 @@ async function generateCharacterImage(project, character, characterIndex) {
     referenceImages: []
   });
   payload.tool_type = 'autotool_char';
+  if (typeof global.markServerAuthorizedTask === 'function') {
+    global.markServerAuthorizedTask(taskId);
+  }
   const { error: insErr } = await supabase.from('tasks').insert(payload);
   if (insErr) {
     throw new Error(`Không tạo được task ảnh nhân vật ${taskId}: ${insErr.message}`);
