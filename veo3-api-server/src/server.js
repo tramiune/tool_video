@@ -930,7 +930,11 @@ const LOCAL_ONLY_PATHS = [
   '/force-refresh',
   '/captcha',
   '/api/generate-video',
-  '/api/generate-image'
+  '/api/generate-image',
+  '/api/admin/chrome-profiles',
+  '/api/internal/upsert-task',
+  '/api/bulk-send',
+  '/api/bulk-status'
 ];
 
 // API-key protected endpoints: reachable through the tunnel but require a
@@ -946,10 +950,10 @@ function isValidApiKey(req) {
 }
 
 function isLocalRequest(req) {
-  // Cloudflare tunnel runs on the same host, so remoteAddress is always
-  // loopback. Real internet requests carry cf-connecting-ip / x-forwarded-for
-  // headers injected by cloudflared — their presence means it's NOT local.
-  if (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for']) {
+  // Cloudflare tunnel / Nginx runs on the same host, so remoteAddress is always
+  // loopback. Real internet requests carry cf-connecting-ip / x-forwarded-for /
+  // x-real-ip headers injected by proxy — their presence means it's NOT local.
+  if (req.headers['cf-connecting-ip'] || req.headers['x-forwarded-for'] || req.headers['x-real-ip']) {
     return false;
   }
   const ip = (req.socket?.remoteAddress || '').replace(/^::ffff:/, '');
@@ -4425,8 +4429,39 @@ app.post('/api/meta/context', async (req, res) => {
 });
 
 // Auto payment webhook (connects with Casso)
+const MEO3_CASSO_ALLOWED_IPS = new Set([
+  '58.84.2.206',
+  '103.245.251.193',
+  '127.0.0.1',
+  '::1',
+  ...(process.env.CASSO_ALLOWED_IPS || '').split(',').map(s => s.trim()).filter(Boolean)
+]);
+
 app.post('/api/payment-webhook', async (req, res) => {
   try {
+    const clientIp = String(req.headers['x-real-ip'] || req.socket?.remoteAddress || '')
+      .replace(/^::ffff:/, '')
+      .trim();
+    const expectedToken = String(process.env.CASSO_SECURE_TOKEN || '').trim();
+    let incomingToken = String(
+      req.headers['secure-token'] || req.headers['x-api-key'] || req.headers.authorization || ''
+    ).trim();
+    if (incomingToken.toLowerCase().startsWith('apikey ')) {
+      incomingToken = incomingToken.slice(7).trim();
+    }
+    if (expectedToken) {
+      const crypto = require('crypto');
+      const a = Buffer.from(incomingToken);
+      const b = Buffer.from(expectedToken);
+      if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+        logger.warn(`[SECURITY] Blocked /api/payment-webhook invalid secure-token from ip=${clientIp}`);
+        return res.status(401).json({ error: 'Unauthorized webhook' });
+      }
+    } else if (!MEO3_CASSO_ALLOWED_IPS.has(clientIp)) {
+      logger.warn(`[SECURITY] Blocked unauthorized /api/payment-webhook from ip=${clientIp}`);
+      return res.status(403).json({ error: 'Forbidden webhook source' });
+    }
+
     let transactions = [];
     if (req.body && req.body.data && Array.isArray(req.body.data)) {
       transactions = req.body.data;
@@ -4647,7 +4682,13 @@ app.post('/api/audio/generate', async (req, res) => {
 
     let tier = 'free';
     try {
-      const supaSub = await getSupabaseUserSubscription(userId, userEmail || '');
+      // Never trust client-supplied userEmail for admin/subscription checks.
+      let verifiedEmail = '';
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(userId).trim())) {
+        const { data: prof } = await supabase.from('profiles').select('email').eq('id', String(userId).trim()).maybeSingle();
+        if (prof && prof.email) verifiedEmail = String(prof.email);
+      }
+      const supaSub = await getSupabaseUserSubscription(userId, verifiedEmail);
       if (supaSub && (supaSub.isAdmin || (supaSub.tier && supaSub.tier !== 'free'))) {
         tier = supaSub.isAdmin ? 'admin' : supaSub.tier;
       }
