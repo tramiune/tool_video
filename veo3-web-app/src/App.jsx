@@ -2718,33 +2718,7 @@ function App() {
     setPendingPayment(newPending);
     setSelectedTierForPay(tierKey);
 
-    // 1. Lưu bản ghi pending vào Supabase (hệ thống dùng chung với aquaai.vn)
-    try {
-      await supabase.from('topups').insert({
-        user_id: user.uid,
-        package_id: tierKey,
-        package_name: `Gói ${tierKey}`,
-        amount: cost,
-        coins: 0,
-        transfer_content: code,
-        status: 'pending',
-        app: 'meo3',
-        created_at: new Date().toISOString()
-      });
-    } catch (sbErr) {
-      console.warn("Failed to insert pending topup into Supabase:", sbErr);
-    }
-
-    // 2. Lưu dự phòng vào Firestore để fallback
-    try {
-      const userDocRef = doc(db, 'users', user.uid);
-      await setDoc(userDocRef, {
-        pendingPayment: newPending
-      }, { merge: true });
-    } catch (fsErr) {
-      console.warn("Failed to set pending payment in Firestore:", fsErr);
-    }
-
+    // Fire InitiateCheckout immediately before network awaits so slow 4G / quick exits never drop the event
     trackTikTokEvent('open_payment_qr', { tier: tierKey, cost });
     const icEventId = `ic_${code}`;
     const icPayload = {
@@ -2777,6 +2751,33 @@ function App() {
         }
       ]
     });
+
+    // 1. Lưu bản ghi pending vào Supabase (hệ thống dùng chung với aquaai.vn)
+    try {
+      await supabase.from('topups').insert({
+        user_id: user.uid,
+        package_id: tierKey,
+        package_name: `Gói ${tierKey}`,
+        amount: cost,
+        coins: 0,
+        transfer_content: code,
+        status: 'pending',
+        app: 'meo3',
+        created_at: new Date().toISOString()
+      });
+    } catch (sbErr) {
+      console.warn("Failed to insert pending topup into Supabase:", sbErr);
+    }
+
+    // 2. Lưu dự phòng vào Firestore để fallback
+    try {
+      const userDocRef = doc(db, 'users', user.uid);
+      await setDoc(userDocRef, {
+        pendingPayment: newPending
+      }, { merge: true });
+    } catch (fsErr) {
+      console.warn("Failed to set pending payment in Firestore:", fsErr);
+    }
   };
 
   const handleCopyText = (text) => {
