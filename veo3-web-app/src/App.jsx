@@ -12480,7 +12480,7 @@ function App() {
               )}
             </div>
 
-            {activeTab === 'video' && (
+            {activeTab === 'video' && Boolean(user) && hasAnyMonthlyAccess && userTier !== 'hocvien' && (
               <div style={{ position: 'relative', flexShrink: 0 }} ref={durationMenuRef}>
                 <button
                   type="button"
@@ -12806,7 +12806,7 @@ function App() {
                 </div>
                 <div style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }} />
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '0.78rem', color: 'var(--text-secondary)', flex: 1 }}>
-                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>✓ 5 Video / ngày (tối đa 8s)</li>
+                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>✓ 5 Video / ngày</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>✓ 10 Ảnh / ngày</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>✓ 5 giọng nói / ngày</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>✓ Hỗ trợ chọn ảnh thư viện</li>
@@ -12852,7 +12852,7 @@ function App() {
                 </div>
                 <div style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }} />
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '0.78rem', color: 'var(--text-secondary)', flex: 1 }}>
-                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fbbf24', fontWeight: '700' }}>✓ Không giới hạn Video (tối đa 16s)</li>
+                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fbbf24', fontWeight: '700' }}>✓ Không giới hạn Video</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fbbf24', fontWeight: '700' }}>✓ Không giới hạn Ảnh</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fbbf24', fontWeight: '700' }}>✓ Không giới hạn Giọng nói</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#38bdf8', fontWeight: '700' }}>✓ Mở khóa Tạo Prompt & Video thành Prompt</li>
@@ -12903,7 +12903,7 @@ function App() {
                 </div>
                 <div style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }} />
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '0.78rem', color: 'var(--text-secondary)', flex: 1 }}>
-                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#34d399', fontWeight: '700' }}>✓ Không giới hạn Video (dài đến 48s)</li>
+                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#34d399', fontWeight: '700' }}>✓ Không giới hạn Video</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#34d399', fontWeight: '700' }}>✓ Không giới hạn Ảnh</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#34d399', fontWeight: '700' }}>✓ Không giới hạn Giọng nói</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fff', fontWeight: '800' }}>✨ Không dính logo (Xóa Watermark 100%)</li>
@@ -12955,7 +12955,7 @@ function App() {
                 </div>
                 <div style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }} />
                 <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: '9px', fontSize: '0.78rem', color: 'var(--text-secondary)', flex: 1 }}>
-                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#f472b6', fontWeight: '700' }}>✓ Không giới hạn Video (dài đến 48s), Ảnh & Giọng nói</li>
+                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#f472b6', fontWeight: '700' }}>✓ Không giới hạn Video, Ảnh & Giọng nói</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#34d399', fontWeight: '800' }}>✨ Không dính logo (Xóa Watermark 100%)</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#f472b6', fontWeight: '700' }}>✓ Mở khóa Tạo Prompt, Video thành Prompt, Mẹ chồng nàng dâu, Review đồ ăn, Thời trang...</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fff', fontWeight: '700' }}>✓ Mở hết quyền toàn bộ công cụ VIP</li>
@@ -13008,7 +13008,7 @@ function App() {
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fdba74', fontWeight: '800' }}>⚡ Tốc độ nhanh gấp 5 lần (mở 5 luồng song song)</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fbbf24', fontWeight: '700' }}>🚀 Ưu tiên hàng đợi & gen song song Mẹ chồng nàng dâu + Thời trang</li>
                   <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#34d399', fontWeight: '800' }}>✨ Không dính logo (Xóa Watermark 100%)</li>
-                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fff', fontWeight: '700' }}>✓ Mở full 100% công cụ & không giới hạn Video (dài đến 48s), Ảnh, Giọng nói</li>
+                  <li style={{ display: 'flex', gap: '8px', alignItems: 'center', color: '#fff', fontWeight: '700' }}>✓ Mở full 100% công cụ & không giới hạn Video, Ảnh, Giọng nói</li>
                 </ul>
                 <button
                   onClick={() => handleSelectTierForPay('ultra_999k')}
