@@ -42,10 +42,22 @@ import json
 import argparse
 import subprocess
 import fcntl
+import signal
 import pyautogui
 import pyperclip
 
 pyautogui.FAILSAFE = True
+
+
+_OUTER_WATCHDOG_SEC = 480
+
+def _watchdog_alarm_handler(signum, frame):
+    sys.stderr.write("[AutoClick] ⏰ Watchdog SIGALRM triggered (treo X11/lock quá lâu) -> tự thoát ngay để giải phóng mouse lock!\n")
+    sys.stderr.flush()
+    os._exit(124)
+
+if hasattr(signal, "SIGALRM"):
+    signal.signal(signal.SIGALRM, _watchdog_alarm_handler)
 
 LOCK_FILE = "/tmp/autoclick_video.lock"
 SHARED_SCREEN_PATH = "/tmp/autoclick_shared_screen.png"
@@ -93,7 +105,7 @@ IMAGE_COORDS = {
         "y_btn": 729,
         "btn_check_pts": [(980, 729), (1060, 729), (1340, 729), (1420, 729)],
     },
-    "running_boxes": [(1000, 188, 1120, 238)],
+    "running_boxes": [(1440, 188, 1585, 260), (1000, 188, 1120, 238)],
     "overlay_box": (1200, 145, 1565, 575),
     "allow_btns": [(1442, 224), (1150, 224)],
     "reload_click": (920, 240),
@@ -425,9 +437,57 @@ def is_chrome_overlay_menu_open(im=None, mode="video"):
         return False
 
 
+def check_and_dismiss_flow_remix_banner(im=None, mode="video"):
+    """
+    Tự động phát hiện và bấm nút '×' đóng thanh banner Google Flow:
+    'Hãy tạo bản sao tuỳ chỉnh và tạo lại công cụ này...' (cao ~96px ở y=200..265).
+    Nếu không tắt thanh này, toàn bộ nút CHẠY THỦ CÔNG bị đẩy tụt xuống ~96px (y=825 thay vì y=729).
+    """
+    if sys.platform == "darwin":
+        return False
+    try:
+        if im is None:
+            im = capture_screen_rgb(max_age_sec=0.5)
+        if im is None:
+            return False
+
+        x_off = 800 if mode == "image" else 0
+        pill_pts = [
+            (x_off + 550, 221), (x_off + 625, 221), (x_off + 700, 221),
+            (x_off + 550, 246), (x_off + 625, 246), (x_off + 700, 246),
+        ]
+        white_hits = sum(
+            1 for (px, py) in pill_pts
+            if 0 <= px < im.width and 0 <= py < im.height
+            and im.getpixel((px, py))[0] > 230
+            and im.getpixel((px, py))[1] > 230
+            and im.getpixel((px, py))[2] > 230
+        )
+        bg_pts = [(x_off + 732, 233), (x_off + 762, 233), (x_off + 625, 205)]
+        dark_bg = all(
+            0 <= px < im.width and 0 <= py < im.height
+            and im.getpixel((px, py))[0] < 65
+            and im.getpixel((px, py))[1] < 65
+            and im.getpixel((px, py))[2] < 65
+            for (px, py) in bg_pts
+        )
+        if white_hits >= 5 and dark_bg:
+            bx = x_off + 746
+            by = 233
+            sys.stderr.write(f"[AutoClick] 🛡️ Phát hiện thanh banner 'Tạo bản sao tuỳ chỉnh' ({mode}), tự động bấm '×' ({bx}, {by})...\n")
+            activate_chrome(mode=mode)
+            pyautogui.moveTo(bx, by, duration=0.12)
+            pyautogui.click(bx, by)
+            time.sleep(0.65)
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def check_and_dismiss_welcome_modal(im=None, mode="image"):
     """
-    Tự động phát hiện và tắt hộp thoại chào mừng 'Studio Ảnh Thông Minh' (nút tím 'Bắt đầu trải nghiệm ngay' tại 1200, 790)
+    Tự động phát hiện và tắt hộp thoại chào mừng 'Studio Ảnh Thông Minh' (nút tím 'Bắt đầu trải nghiệm ngay')
     nếu cửa sổ Tạo Ảnh vừa mới mở hoặc vừa reload.
     """
     if sys.platform == "darwin" or mode != "image":
@@ -437,18 +497,36 @@ def check_and_dismiss_welcome_modal(im=None, mode="image"):
             im = capture_screen_rgb(max_age_sec=0.5)
         if im is None:
             return False
-        # Kiểm tra màu tím đặc trưng RGB(79, 57, 246) tại (1160, 350) và tại nút bấm (1200, 790 hoặc dải Y 780-795)
-        r1, g1, b1 = im.getpixel((1160, 350))
-        btn_y = 790
-        for y_test in (790, 785, 780, 795):
-            r2, g2, b2 = im.getpixel((1200, y_test))
-            if b2 > 190 and r2 < 120:
+
+        # Đóng banner Google Flow trước nếu đang đẩy tụt hộp thoại chào mừng xuống dưới
+        if check_and_dismiss_flow_remix_banner(im, mode="image"):
+            im = capture_screen_rgb(max_age_sec=0.0)
+            if im is None:
+                return False
+
+        # Kiểm tra khối tiêu đề màu tím đặc trưng phía trên hộp thoại
+        header_hits = sum(
+            1 for (px, py) in [(1050, 350), (1160, 350), (1320, 350), (1160, 420)]
+            if 0 <= px < im.width and 0 <= py < im.height
+            and im.getpixel((px, py))[2] > 185
+            and im.getpixel((px, py))[0] < 130
+            and im.getpixel((px, py))[1] < 130
+        )
+        # Kiểm tra viền tím hai bên nút 'Bắt đầu trải nghiệm ngay' (tránh dính chữ trắng ở giữa x=1200)
+        btn_y = None
+        for y_test in (800, 790, 815, 835, 845, 780, 760):
+            hits = sum(
+                1 for px in (1030, 1060, 1340, 1370)
+                if 0 <= px < im.width and 0 <= y_test < im.height
+                and im.getpixel((px, y_test))[2] > 185
+                and im.getpixel((px, y_test))[0] < 130
+                and im.getpixel((px, y_test))[1] < 130
+            )
+            if hits >= 3:
                 btn_y = y_test
                 break
-        else:
-            r2, g2, b2 = (0, 0, 0)
 
-        if b1 > 190 and r1 < 120 and b2 > 190 and r2 < 120:
+        if header_hits >= 2 and btn_y is not None:
             bx = 1200
             by = btn_y
             sys.stderr.write(f"[AutoClick] 🛡️ Phát hiện hộp thoại chào mừng 'Studio Ảnh Thông Minh', tự động bấm 'Bắt đầu trải nghiệm ngay' ({bx}, {by})...\n")
@@ -474,8 +552,13 @@ def check_and_dismiss_chrome_popups(im=None, holds_lock=False, mode="video"):
         if im is None:
             return False
 
-        if holds_lock and mode == "image":
-            check_and_dismiss_welcome_modal(im, mode="image")
+        if holds_lock:
+            if check_and_dismiss_flow_remix_banner(im, mode=mode):
+                im = capture_screen_rgb(max_age_sec=0.0)
+                if im is None:
+                    return True
+            if mode == "image":
+                check_and_dismiss_welcome_modal(im, mode="image")
 
         for (bx, by) in cfg["allow_btns"]:
             # Kiểm tra vùng nền trắng của hộp thoại phía trên-trái nút Allow
@@ -564,8 +647,10 @@ def maybe_reload_tab_if_bloated(mode="video"):
             time.sleep(0.2)
             pyautogui.hotkey("ctrl", "r")
             time.sleep(8.5)
-            if mode == "image":
+            im_after = capture_screen_rgb(max_age_sec=0.0)
+            if check_and_dismiss_flow_remix_banner(im_after, mode=mode):
                 im_after = capture_screen_rgb(max_age_sec=0.0)
+            if mode == "image":
                 check_and_dismiss_welcome_modal(im_after, mode="image")
     except Exception:
         pass
@@ -653,6 +738,8 @@ def wait_until_submit_button_ready(mode="video", max_wait_sec=25):
         try:
             im = capture_screen_rgb(max_age_sec=0.0)
             if im is not None:
+                if check_and_dismiss_flow_remix_banner(im, mode=mode):
+                    im = capture_screen_rgb(max_age_sec=0.0)
                 check_and_dismiss_chrome_popups(im, holds_lock=True, mode=mode)
                 if mode == "image" and check_and_dismiss_welcome_modal(im, mode="image"):
                     im = capture_screen_rgb(max_age_sec=0.0)
@@ -690,8 +777,10 @@ def wait_until_submit_button_ready(mode="video", max_wait_sec=25):
                 time.sleep(0.25)
                 pyautogui.press("enter")
                 time.sleep(6.0)
-                if mode == "image":
+                im_after = capture_screen_rgb(max_age_sec=0.0)
+                if check_and_dismiss_flow_remix_banner(im_after, mode=mode):
                     im_after = capture_screen_rgb(max_age_sec=0.0)
+                if mode == "image":
                     check_and_dismiss_welcome_modal(im_after, mode="image")
             except Exception as nav_err:
                 sys.stderr.write(f"[AutoClick] Lỗi khi tự điều hướng lại URL ({mode}): {nav_err}\n")
@@ -715,6 +804,8 @@ def perform_click_and_submit(full_prompt, mode="video"):
     mod_key = "command" if sys.platform == "darwin" else "ctrl"
     with open(LOCK_FILE, "a+") as lock_f:
         fcntl.flock(lock_f, fcntl.LOCK_EX)
+        if hasattr(signal, "alarm"):
+            signal.alarm(90)
         try:
             activate_chrome(mode=mode)
             x_safe, y_safe, x_input, y_input, x_btn, y_btn, _ = wait_until_submit_button_ready(mode=mode, max_wait_sec=25)
@@ -789,6 +880,8 @@ def perform_click_and_submit(full_prompt, mode="video"):
             return submitted_at
         finally:
             fcntl.flock(lock_f, fcntl.LOCK_UN)
+            if hasattr(signal, "alarm"):
+                signal.alarm(_OUTER_WATCHDOG_SEC)
 
 
 def _reload_image_tab_for_recaptcha_recovery():
@@ -809,6 +902,8 @@ def _reload_image_tab_for_recaptcha_recovery():
             pyautogui.hotkey("ctrl", "r")
             time.sleep(7.5)
             im_after = capture_screen_rgb(max_age_sec=0.0)
+            if check_and_dismiss_flow_remix_banner(im_after, mode="image"):
+                im_after = capture_screen_rgb(max_age_sec=0.0)
             check_and_dismiss_welcome_modal(im_after, mode="image")
         except Exception as e:
             sys.stderr.write(f"[AutoClick] Lỗi khi Ctrl+R tab Tạo Ảnh: {e}\n")
@@ -949,6 +1044,10 @@ def main():
 
     mode = args.mode
     timeout_sec = args.timeout if args.timeout > 0 else (180 if mode == "image" else 300)
+    global _OUTER_WATCHDOG_SEC
+    _OUTER_WATCHDOG_SEC = max(360, timeout_sec + 120)
+    if hasattr(signal, "alarm"):
+        signal.alarm(_OUTER_WATCHDOG_SEC)
     poll_interval = 1.5 if mode == "image" else 3.0
 
     downloads_dir = os.path.abspath(os.path.expanduser(args.downloads_dir))
